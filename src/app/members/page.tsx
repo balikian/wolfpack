@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { requireMember, type Member } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { ActionButton } from "@/components/action-button";
+import { normalizePhone, phoneTarget } from "@/lib/profile";
 import { InviteForm } from "./invite-form";
 import { revokeInvite, setMemberRole, setMemberStatus } from "./actions";
 
@@ -39,9 +40,9 @@ async function MembersContent() {
 
   const { data: members } = await supabase
     .from("members")
-    .select("id, display_name, role, status")
+    .select("id, display_name, role, status, phone")
     .order("display_name")
-    .returns<Member[]>();
+    .returns<(Member & { phone: string | null })[]>();
 
   const { data: invites } = isAdmin
     ? await supabase
@@ -113,6 +114,22 @@ async function MembersContent() {
                   {m.role === "admin" ? "Admin" : "Member"}
                   {m.status === "deactivated" && " · Deactivated"}
                 </span>
+                {m.phone && m.status === "active" && normalizePhone(m.phone) === m.phone && (
+                  <span className="flex flex-wrap gap-x-3 text-sm">
+                    <span className="text-muted">{m.phone}</span>
+                    <a href={`tel:${phoneTarget(m.phone)}`} className="font-semibold underline">
+                      Call
+                    </a>
+                    <a href={`sms:${phoneTarget(m.phone)}`} className="font-semibold underline">
+                      Text
+                    </a>
+                  </span>
+                )}
+                {m.id === me.id && (
+                  <Link href="/profile" className="text-sm underline">
+                    {m.phone ? "Edit your profile" : "Add your phone number"}
+                  </Link>
+                )}
               </div>
 
               {isAdmin && m.id !== me.id && (

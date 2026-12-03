@@ -57,6 +57,9 @@ async function Welcome() {
         <Link href="/members" className={navButton}>
           {me.role === "admin" ? "Members & invites" : "Members"}
         </Link>
+        <Link href="/profile" className={navButton}>
+          Profile
+        </Link>
         {devSwitcherEnabled && (
           <Link href="/dev/switch" className="inline-flex min-h-11 items-center rounded-md border border-blaze px-4 font-semibold">
             Switch account (dev)
