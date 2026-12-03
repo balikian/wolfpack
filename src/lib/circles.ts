@@ -50,3 +50,10 @@ export function circleWriteError(error: { code?: string }): string {
   if (error.code === "42501") return "You don't have permission to do that.";
   return "Something went wrong. Try again.";
 }
+
+/** A pending request to join an open circle. */
+export type JoinRequest = {
+  circle_id: string;
+  member_id: string;
+  created_at: string;
+};

@@ -38,7 +38,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Circle managers choose other managers; a circle with managers always keeps at least one
 - [x] Profile page: your name, role, the circles you're in and the ones you manage, and your RSVPs (editable name and phone; the phone shows as call and text links in the members list; photo once storage exists)
 - [x] Access-core database: members, invites, circles, circle membership, audit log, and row-level security on every table using one shared audience rule (Everyone or one circle), with tests
-- [ ] Open circles: "ask to join" requests that an admin approves
+- [x] Open circles: "ask to join" requests that the circle's managers or an admin approve (shown on the circle page and as a notice on their home page)
 - [x] Events and hikes with RSVPs, map pin and optional meetup spot and time (any member can create one, for Everyone or a circle they're in)
 - [x] Place search on the map, trailheads and meetup spots used before as shortcuts, and a WTA link for hikes
 - [ ] Spots: shared with a circle by default, exact coordinates sent only to people who can see them

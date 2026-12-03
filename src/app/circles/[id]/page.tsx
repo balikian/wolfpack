@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { requireMember, type Member } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
-import { isUuid, type Circle, type CircleMembership } from "@/lib/circles";
+import { isUuid, type Circle, type CircleMembership, type JoinRequest } from "@/lib/circles";
+import { formatDay } from "@/lib/time";
 import { ActionButton } from "@/components/action-button";
 import { CircleForm } from "../circle-form";
 import { AddMemberForm } from "./add-member-form";
@@ -13,6 +14,10 @@ import { ChatRoom } from "@/components/chat/chat-room";
 import { loadChat, nameMap } from "@/lib/chat";
 import {
   addCircleMember,
+  approveJoinRequest,
+  askToJoin,
+  cancelJoinRequest,
+  declineJoinRequest,
   deleteCircle,
   leaveCircle,
   removeCircleMember,
@@ -53,7 +58,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
     .maybeSingle<Circle>();
   if (!circle) notFound();
 
-  const [{ data: memberships }, { data: members }, chat] = await Promise.all([
+  const [{ data: memberships }, { data: members }, chat, { data: joinRows }] = await Promise.all([
     supabase
       .from("circle_members")
       .select("circle_id, member_id, is_manager")
@@ -66,6 +71,14 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       .returns<Member[]>(),
     // Empty unless this person is in the circle (row-level security).
     loadChat({ room: "circle", circleId: id }),
+    // Your own request, or every request if you manage the circle or are an
+    // admin (row-level security).
+    supabase
+      .from("circle_join_requests")
+      .select("circle_id, member_id, created_at")
+      .eq("circle_id", id)
+      .order("created_at")
+      .returns<JoinRequest[]>(),
   ]);
 
   const everyone = members ?? [];
@@ -81,6 +94,18 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
   const canAddRemove = isAdmin || isManager;
   const managers = inCircle.filter((m) => m.isManager && m.status === "active");
   const activeCount = inCircle.filter((m) => m.status === "active").length;
+
+  const now = new Date();
+  const byId = new Map(everyone.map((m) => [m.id, m]));
+  const myRequest = (joinRows ?? []).find((r) => r.member_id === me.id);
+  const asking = canAddRemove
+    ? (joinRows ?? []).flatMap((r) => {
+        const person = byId.get(r.member_id);
+        return person && person.status === "active" && !rowFor.has(r.member_id) ? [{ ...r, person }] : [];
+      })
+    : [];
+  const approvers =
+    managers.length > 0 ? `${listNames(managers.map((m) => m.display_name))} or an admin` : "an admin";
 
   return (
     <>
@@ -98,14 +123,67 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </header>
 
-      {!myRow && (
+      {!myRow && isAdmin && (
         <p className="rounded-md border border-line bg-card p-3 text-sm">
-          {isAdmin
-            ? "You're not in this circle. As an admin you can manage who's in it, but you won't see what's shared in it unless you add yourself."
-            : managers.length > 0
-              ? `You're not in this circle. To join, ask ${listNames(managers.map((m) => m.display_name))} or an admin.`
-              : "You're not in this circle. To join, ask an admin."}
+          You&apos;re not in this circle. As an admin you can manage who&apos;s in it, but you
+          won&apos;t see what&apos;s shared in it unless you add yourself.
         </p>
+      )}
+
+      {!myRow && !isAdmin && circle.kind === "open" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-card p-3">
+          <p className="min-w-0 flex-1 text-sm">
+            {myRequest
+              ? `You asked to join on ${formatDay(myRequest.created_at, now)}. ${capitalize(approvers)} can let you in.`
+              : `You're not in this circle. Ask to join and ${approvers} can let you in.`}
+          </p>
+          {myRequest ? (
+            <ActionButton
+              action={cancelJoinRequest.bind(null, circle.id)}
+              label="Cancel request"
+              pendingLabel="Cancelling…"
+            />
+          ) : (
+            <ActionButton
+              action={askToJoin.bind(null, circle.id)}
+              label="Ask to join"
+              pendingLabel="Asking…"
+              variant="primary"
+            />
+          )}
+        </div>
+      )}
+
+      {asking.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-muted">
+            Asking to join ({asking.length})
+          </h2>
+          <ul className="flex flex-col divide-y divide-line rounded-md border border-blaze bg-card">
+            {asking.map((r) => (
+              <li key={r.member_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate font-semibold">{r.person.display_name}</span>
+                  <span className="text-xs text-muted">Asked {formatDay(r.created_at, now)}</span>
+                </div>
+                <div className="flex flex-wrap items-start gap-2">
+                  <ActionButton
+                    action={approveJoinRequest.bind(null, circle.id, r.member_id)}
+                    label="Let them in"
+                    pendingLabel="Adding…"
+                  />
+                  <ActionButton
+                    action={declineJoinRequest.bind(null, circle.id, r.member_id)}
+                    label="Decline"
+                    pendingLabel="Declining…"
+                    variant="danger"
+                    confirmText={`Decline ${r.person.display_name}'s request to join ${circle.name}? They can ask again later.`}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="flex flex-col gap-2">
@@ -243,6 +321,10 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       )}
     </>
   );
+}
+
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function listNames(names: string[]) {

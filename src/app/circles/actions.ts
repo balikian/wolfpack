@@ -169,3 +169,88 @@ export async function leaveCircle(circleId: string): Promise<FormResult> {
 
   redirect("/circles");
 }
+
+// Asking to join an open circle. Approving adds the person (which the
+// database allows for admins and the circle's managers) and the database then
+// clears the request; declining or cancelling deletes it.
+
+export async function askToJoin(circleId: string): Promise<FormResult> {
+  const me = await requireMember();
+  if (!isUuid(circleId)) return { error: "That circle doesn't exist." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("circle_join_requests")
+    .insert({ circle_id: circleId, member_id: me.id });
+  if (error && error.code !== "23505") {
+    if (error.code === "42501") return { error: "You can't ask to join this circle." };
+    console.error("askToJoin failed", error);
+    return { error: "Couldn't send your request. Try again." };
+  }
+
+  refresh();
+  return { error: null };
+}
+
+export async function cancelJoinRequest(circleId: string): Promise<FormResult> {
+  const me = await requireMember();
+  if (!isUuid(circleId)) return { error: "That circle doesn't exist." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("circle_join_requests")
+    .delete()
+    .eq("circle_id", circleId)
+    .eq("member_id", me.id);
+  if (error) return { error: "Couldn't cancel your request." };
+
+  refresh();
+  return { error: null };
+}
+
+export async function approveJoinRequest(circleId: string, memberId: string): Promise<FormResult> {
+  const me = await requireMember();
+  if (!isUuid(circleId) || !isUuid(memberId)) return { error: "Couldn't approve that." };
+
+  const supabase = await createClient();
+  // Only approve a request that's still there: they may have cancelled it.
+  const { data: request } = await supabase
+    .from("circle_join_requests")
+    .select("member_id")
+    .eq("circle_id", circleId)
+    .eq("member_id", memberId)
+    .maybeSingle();
+  if (!request) {
+    refresh();
+    return { error: "That request was cancelled or already handled." };
+  }
+
+  const { error } = await supabase
+    .from("circle_members")
+    .insert({ circle_id: circleId, member_id: memberId, added_by: me.id });
+  if (error?.code === "23505") {
+    // Someone already added them; just clear the request.
+    await supabase.from("circle_join_requests").delete().eq("circle_id", circleId).eq("member_id", memberId);
+  } else if (error) {
+    return { error: circleWriteError(error) };
+  }
+
+  refresh();
+  return { error: null };
+}
+
+export async function declineJoinRequest(circleId: string, memberId: string): Promise<FormResult> {
+  await requireMember();
+  if (!isUuid(circleId) || !isUuid(memberId)) return { error: "Couldn't decline that." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("circle_join_requests")
+    .delete()
+    .eq("circle_id", circleId)
+    .eq("member_id", memberId);
+  if (error) return { error: "Couldn't decline that." };
+
+  refresh();
+  return { error: null };
+}

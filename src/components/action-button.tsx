@@ -16,7 +16,7 @@ export function ActionButton({
   label: string;
   pendingLabel?: string;
   confirmText?: string;
-  variant?: "plain" | "danger";
+  variant?: "plain" | "danger" | "primary";
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
 
@@ -31,8 +31,12 @@ export function ActionButton({
       <button
         type="submit"
         disabled={pending}
-        className={`min-h-9 rounded-md border px-3 text-sm font-semibold disabled:opacity-60 ${
-          variant === "danger" ? "border-danger text-danger" : "border-line"
+        className={`rounded-md border font-semibold disabled:opacity-60 ${
+          variant === "primary"
+            ? "min-h-11 border-blaze bg-blaze px-4 text-on-blaze"
+            : variant === "danger"
+              ? "min-h-9 border-danger px-3 text-sm text-danger"
+              : "min-h-9 border-line px-3 text-sm"
         }`}
       >
         {pending ? pendingLabel : label}

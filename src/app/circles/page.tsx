@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
-import type { Circle, CircleMembership } from "@/lib/circles";
+import type { Circle, CircleMembership, JoinRequest } from "@/lib/circles";
 import { CircleForm } from "./circle-form";
 import { createCircle } from "./actions";
 
@@ -32,19 +32,28 @@ async function CirclesContent() {
 
   // Row-level security returns only circles this person may know about:
   // their own, open ones, and (for admins) every circle.
-  const [{ data: circles }, { data: memberships }, { data: members }] = await Promise.all([
+  const [{ data: circles }, { data: memberships }, { data: members }, { data: requests }] = await Promise.all([
     supabase.from("circles").select("id, name, emoji, kind").order("name").returns<Circle[]>(),
     supabase
       .from("circle_members")
       .select("circle_id, member_id, is_manager")
       .returns<CircleMembership[]>(),
     supabase.from("members").select("id").eq("status", "active").returns<{ id: string }[]>(),
+    // Your own requests, plus requests for circles you manage (or all, for admins).
+    supabase.from("circle_join_requests").select("circle_id, member_id, created_at").returns<JoinRequest[]>(),
   ]);
 
   const active = new Set((members ?? []).map((m) => m.id));
   const rows = (memberships ?? []).filter((m) => active.has(m.member_id));
   const count = (id: string) => rows.filter((r) => r.circle_id === id).length;
   const mine = new Map(rows.filter((r) => r.member_id === me.id).map((r) => [r.circle_id, r]));
+  const asked = new Set((requests ?? []).filter((r) => r.member_id === me.id).map((r) => r.circle_id));
+  const askingCount = (id: string) =>
+    (requests ?? []).filter((r) => r.circle_id === id && r.member_id !== me.id && active.has(r.member_id)).length;
+  const askingNote = (c: Circle) => {
+    const n = askingCount(c.id);
+    return n > 0 ? `${n} asking to join` : null;
+  };
 
   const all = circles ?? [];
   const yours = all.filter((c) => mine.has(c.id));
@@ -62,7 +71,11 @@ async function CirclesContent() {
         title="Your circles"
         circles={yours}
         count={count}
-        note={(c) => (mine.get(c.id)?.is_manager ? "Manager" : null)}
+        note={(c) =>
+          [mine.get(c.id)?.is_manager ? "Manager" : null, mine.get(c.id)?.is_manager || isAdmin ? askingNote(c) : null]
+            .filter(Boolean)
+            .join(" · ") || null
+        }
         empty="You're not in any circles yet."
       />
 
@@ -71,7 +84,8 @@ async function CirclesContent() {
           title="Open circles"
           circles={open}
           count={count}
-          hint="Ask a circle's manager or an admin to add you."
+          note={(c) => (asked.has(c.id) ? "You asked to join" : isAdmin ? askingNote(c) : null)}
+          hint={isAdmin ? undefined : "Tap one to ask to join."}
         />
       )}
 
