@@ -1,22 +1,26 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
+  MAX_ZOOM,
   PIN_ZOOM,
-  TILE_ATTRIBUTION,
-  TILE_URL,
+  addBaseLayers,
   loadLeaflet,
   pinIcon,
   type PinColor,
 } from "./map-common";
 
-export type MapPoint = { lat: number; lng: number; label: string; color: PinColor };
+/** A pin; with `href`, tapping it opens that page. */
+export type MapPoint = { lat: number; lng: number; label: string; color: PinColor; href?: string };
 
 /** A read-only map showing one or more pins. */
-export function MapView({ points, label }: { points: MapPoint[]; label: string }) {
+export function MapView({ points, label, tall = false }: { points: MapPoint[]; label: string; tall?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const key = JSON.stringify(points);
+  const open = useEffectEvent((href: string) => router.push(href));
 
   useEffect(() => {
     let cancelled = false;
@@ -25,12 +29,16 @@ export function MapView({ points, label }: { points: MapPoint[]; label: string }
 
     loadLeaflet().then((L) => {
       if (cancelled || !box.current || pts.length === 0) return;
-      const m = L.map(box.current, { scrollWheelZoom: false });
-      L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(m);
+      const m = L.map(box.current, { scrollWheelZoom: false, maxZoom: MAX_ZOOM });
+      addBaseLayers(L, m);
       for (const p of pts) {
-        L.marker([p.lat, p.lng], { icon: pinIcon(L, p.color), title: p.label, alt: p.label })
+        const marker = L.marker([p.lat, p.lng], { icon: pinIcon(L, p.color), title: p.label, alt: p.label })
           .bindTooltip(p.label)
           .addTo(m);
+        if (p.href) {
+          const href = p.href;
+          marker.on("click", () => open(href));
+        }
       }
       if (pts.length === 1) {
         m.setView([pts[0].lat, pts[0].lng], PIN_ZOOM);
@@ -52,9 +60,9 @@ export function MapView({ points, label }: { points: MapPoint[]; label: string }
   return (
     <div
       ref={box}
-      role="img"
+      role="region"
       aria-label={label}
-      className="isolate h-64 w-full overflow-hidden rounded-md border border-line"
+      className={`isolate w-full overflow-hidden rounded-md border border-line ${tall ? "h-96" : "h-64"}`}
     />
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { MapPicker, type Pin } from "./map-picker";
+import { MapPicker, type MapTarget, type Pin } from "./map-picker";
 import { searchPlaces, type FoundPlace } from "./place-search";
 import type { PinColor } from "./map-common";
 
@@ -42,6 +42,7 @@ export function PlaceField({
   onPickSaved,
   onPinChange,
   near,
+  pinOnPick = true,
 }: {
   nameField: string;
   latName: string;
@@ -59,6 +60,8 @@ export function PlaceField({
   onPinChange?: (pin: Pin) => void;
   /** Search near here first, e.g. the trailhead when looking for a meetup spot. */
   near?: Pin;
+  /** False: picking a place only moves the map there, and the pin is dropped by hand. */
+  pinOnPick?: boolean;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -68,6 +71,7 @@ export function PlaceField({
     setPinState(next);
     onPinChange?.(next);
   };
+  const [target, setTarget] = useState<MapTarget>(null);
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<FoundPlace[]>([]);
   const [status, setStatus] = useState<"idle" | "searching" | "done" | "error">("idle");
@@ -122,7 +126,8 @@ export function PlaceField({
   function pick(s: Suggestion) {
     setName(s.place.name);
     onNameChange?.(s.place.name);
-    setPin({ lat: s.place.lat, lng: s.place.lng });
+    if (pinOnPick) setPin({ lat: s.place.lat, lng: s.place.lng });
+    else setTarget({ lat: s.place.lat, lng: s.place.lng });
     setOpen(false);
     setActive(-1);
     if (s.source === "saved") onPickSaved?.(s.place);
@@ -216,6 +221,7 @@ export function PlaceField({
         onPinChange={setPin}
         color={color}
         label={mapLabel}
+        target={target}
       />
     </div>
   );

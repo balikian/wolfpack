@@ -107,6 +107,9 @@ async function Welcome() {
         <Link href="/events" className={navButton}>
           Events
         </Link>
+        <Link href="/spots" className={navButton}>
+          Spots
+        </Link>
         <Link href="/chat" className={navButton}>
           Chat
         </Link>

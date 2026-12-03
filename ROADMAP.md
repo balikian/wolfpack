@@ -41,7 +41,9 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Open circles: "ask to join" requests that the circle's managers or an admin approve (shown on the circle page and as a notice on their home page)
 - [x] Events and hikes with RSVPs, map pin and optional meetup spot and time (any member can create one, for Everyone or a circle they're in)
 - [x] Place search on the map, trailheads and meetup spots used before as shortcuts, and a WTA link for hikes
-- [ ] Spots: shared with a circle by default, exact coordinates sent only to people who can see them
+- [x] Spots: shared with a circle by default, exact coordinates sent only to people who can see them (map of all your spots, directions, notes; the person who added a spot or an admin edits it)
+- [x] Topo and satellite map layers (USGS, public domain, US only; sharp to zoom 16)
+- [x] Offline spots: the new-spot page opens with no signal, saves on the phone and uploads later (each spot has a key so it's never saved twice); map areas you've viewed show offline
 - [x] Chat: Everyone room, one room per circle, one per event (Supabase Realtime); authors and admins can delete messages
 
 ## Step 4: Media and polish
@@ -49,7 +51,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
 - [ ] Email notifications, day-before reminders and per-member preferences or a weekly digest
 - [ ] Carpools and bring lists
-- [ ] Phone-friendly polish and install to home screen
+- [ ] Phone-friendly polish and install to home screen (manifest and placeholder icons done; needs a real logo)
 - [ ] Attendance check-in (open until 48 hours after an event ends)
 - [ ] Points and leaderboard, with circle events hidden from people outside the circle
 - [ ] Trip reports

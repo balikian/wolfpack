@@ -39,7 +39,7 @@ Set these in the Supabase dashboard:
 SQL lives in `supabase/`:
 
 - `migrations/`: schema changes, applied in filename order. Paste each new one into the Supabase SQL editor and run it once.
-- `tests/`: checks the access rules (who can see and change what), one file per migration: `access_core_test.sql`, `events_test.sql`, `circle_managers_test.sql`, `event_trail_links_test.sql`, `chat_test.sql`, `profile_test.sql` and `circle_join_requests_test.sql`. They check the rules as of the latest migration, so run them after all migrations. Safe to run on the live project at any time: each works inside one transaction and rolls everything back. A single row saying "All … tests passed" means every check passed; a failure stops with a message starting `FAIL:`.
+- `tests/`: checks the access rules (who can see and change what), one file per migration: `access_core_test.sql`, `events_test.sql`, `circle_managers_test.sql`, `event_trail_links_test.sql`, `chat_test.sql`, `profile_test.sql`, `circle_join_requests_test.sql` and `spots_test.sql`. They check the rules as of the latest migration, so run them after all migrations. Safe to run on the live project at any time: each works inside one transaction and rolls everything back. A single row saying "All … tests passed" means every check passed; a failure stops with a message starting `FAIL:`.
 - `bootstrap_admin.sql`: run once to make yourself the first admin. Fill in your name and email in the editor; don't commit them.
 
 How access works: a sign-in account alone grants nothing. A person needs an active row in `members`. Shared content is visible to Everyone (`circle_id` is null) or to one circle, checked by `public.can_see(circle_id)`. Secret circles are invisible to non-members, and admins can manage a secret circle's membership without seeing its content.
@@ -70,7 +70,10 @@ Keep `.env.local` out of git. The Supabase secret (service-role) key never goes 
 - `src/app/profile/`, `src/lib/profile.ts`: your profile: edit your name and phone, see your account, circles and RSVPs
 - `src/app/circles/`: circles list, circle pages, adding, removing and managing people, and asking to join open circles (managers and admins approve)
 - `src/app/events/`: events and hikes: list, new, edit, event page with RSVPs and map
-- `src/components/map-picker.tsx`, `map-view.tsx`: Leaflet maps with OpenStreetMap tiles (tap to drop a pin; read-only view)
+- `src/app/spots/`, `src/lib/spots.ts`: spots (fishing holes, mushroom patches and the like): map and list, new, edit, spot page with directions. Shared with a circle by default; row-level security keeps a spot, coordinates included, from anyone outside its audience
+- `src/components/map-picker.tsx`, `map-view.tsx`, `map-common.ts`: Leaflet maps (tap to drop a pin; read-only view) with a switcher for OpenStreetMap, USGS topo and USGS satellite tiles
+- `public/sw.js`, `src/components/offline-sync.tsx`, `src/lib/offline-spots.ts`: offline spots. The service worker keeps the new-spot page, the site's code and map tiles you've viewed, so the page opens with no signal; spots saved then wait on the phone (IndexedDB) and upload when there's signal. Production builds only: test with `npm run build` and `npx next start`
+- `src/app/manifest.ts`, `public/icons/`: add to home screen (placeholder icons until a logo is picked)
 - `src/components/place-field.tsx`, `place-search.ts`: place name with search-as-you-type (places used before, then Photon results) that drops the map pin
 - `src/app/chat/`, `src/components/chat/chat-room.tsx`, `src/lib/chat.ts`: chat rooms (Everyone at /chat, plus one on each event and circle page), live through Supabase Realtime
 - `src/lib/trails.ts`: WTA search links and trail link checks (WTA has no public API)

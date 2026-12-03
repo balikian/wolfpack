@@ -71,7 +71,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except Next.js internals, robots.txt and static image files.
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // Everything except Next.js internals, robots.txt, the service worker,
+    // the home-screen manifest and static image files.
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sw\\.js$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

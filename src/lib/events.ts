@@ -72,7 +72,7 @@ export function parseEventForm(
   formData: FormData,
 ): { ok: true; fields: EventFields } | { ok: false; error: string } {
   const kind = String(formData.get("kind") ?? "");
-  if (!(kind in EVENT_KINDS)) return { ok: false, error: "Choose what kind of event it is." };
+  if (!Object.hasOwn(EVENT_KINDS, kind)) return { ok: false, error: "Choose what kind of event it is." };
 
   const title = String(formData.get("title") ?? "").trim();
   if (title.length < 1 || title.length > 100) {
