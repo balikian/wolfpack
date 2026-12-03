@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Which deploy this is. The service worker (public/sw.js) refreshes its
+  // kept copy of the new-spot page when this changes.
+  env: { WP_BUILD: process.env.VERCEL_GIT_COMMIT_SHA ?? "local" },
   partialPrefetching: true,
   turbopack: {
     rules: {

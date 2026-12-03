@@ -37,7 +37,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "warm") event.waitUntil(warm());
+  if (event.data && event.data.type === "warm") event.waitUntil(warm(String(event.data.build || "")));
 });
 
 self.addEventListener("fetch", (event) => {
@@ -74,15 +74,22 @@ async function keepPage(res) {
   const html = await res.text();
   const headers = new Headers(res.headers);
   headers.set("x-wp-kept-at", String(Date.now()));
+  const build = html.match(/<meta name="wp-build" content="([^"]*)"/);
+  headers.set("x-wp-build", build ? build[1] : "");
   await (await caches.open(PAGES)).put(OFFLINE_PAGE, new Response(html, { status: 200, headers }));
   return html;
 }
 
-/** Keeps a fresh copy of the new-spot page and every code file it names. */
-async function warm() {
+/**
+ * Keeps a fresh copy of the new-spot page and every code file it names:
+ * when there's none, when the site has been deployed since (`build`
+ * differs), or every few hours (your circles may have changed).
+ */
+async function warm(build) {
   const kept = await caches.match(OFFLINE_PAGE, { cacheName: PAGES });
   const age = kept ? Date.now() - Number(kept.headers.get("x-wp-kept-at") || 0) : Infinity;
-  if (age < PAGE_FRESH_MS) return;
+  const sameBuild = kept && kept.headers.get("x-wp-build") === build;
+  if (sameBuild && age < PAGE_FRESH_MS) return;
 
   let res;
   try {

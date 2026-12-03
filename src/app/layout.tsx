@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   // Adding the site to a phone home screen (see manifest.ts).
   appleWebApp: { capable: true, title: "Wolfpack", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
+  // Read by the service worker to tell which deploy a kept page came from.
+  other: { "wp-build": process.env.WP_BUILD ?? "local" },
 };
 
 export const viewport: Viewport = {

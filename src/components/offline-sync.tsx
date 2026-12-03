@@ -14,6 +14,8 @@ import {
 } from "@/lib/offline-spots";
 import { loadLeaflet } from "./map-common";
 
+const RETRY_MS = 20_000;
+
 type Status =
   | { kind: "idle" }
   | { kind: "waiting"; count: number; refused: number; blocked: "signed-out" | "other-account" | null }
@@ -31,7 +33,9 @@ export function OfflineSync() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const busy = useRef(false);
 
-  const sync = useEffectEvent(async () => {
+  // Spots the server turned down are retried only when a page opens
+  // (`retryRefused`), not every few seconds.
+  const sync = useEffectEvent(async (retryRefused = false) => {
     if (busy.current) return;
     busy.current = true;
     try {
@@ -42,9 +46,10 @@ export function OfflineSync() {
       }
       let blocked: "signed-out" | "other-account" | null = null;
       let uploaded = 0;
-      if (navigator.onLine) {
-        setStatus({ kind: "uploading", count: spots.length });
-        for (const spot of spots) {
+      const due = spots.filter((s) => retryRefused || !s.error);
+      if (navigator.onLine && due.length > 0) {
+        setStatus({ kind: "uploading", count: due.length });
+        for (const spot of due) {
           let result: UploadResult;
           try {
             result = await withTimeout(uploadQueuedSpot(spot.memberId, queuedSpotForm(spot)), 30_000);
@@ -83,14 +88,25 @@ export function OfflineSync() {
   useEffect(() => {
     const run = () => void sync();
     const onVisible = () => document.visibilityState === "visible" && run();
-    run();
-    window.addEventListener("online", run);
+    // The phone says "online" a few seconds before the connection really
+    // works, so try again shortly after too.
+    const onOnline = () => {
+      run();
+      setTimeout(run, 4000);
+    };
+    const first = () => void sync(true);
+    first();
+    window.addEventListener("online", onOnline);
     window.addEventListener(QUEUE_EVENT, run);
     document.addEventListener("visibilitychange", onVisible);
+    // And keep trying while the app is on screen. With nothing waiting this
+    // is one quick look at the phone's storage, no network.
+    const retry = setInterval(() => document.visibilityState === "visible" && run(), RETRY_MS);
     return () => {
-      window.removeEventListener("online", run);
+      window.removeEventListener("online", onOnline);
       window.removeEventListener(QUEUE_EVENT, run);
       document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(retry);
     };
   }, []);
 
@@ -103,7 +119,7 @@ export function OfflineSync() {
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => {
         if (!navigator.onLine) return;
-        reg.active?.postMessage({ type: "warm" });
+        reg.active?.postMessage({ type: "warm", build: process.env.WP_BUILD });
         // Fetch the map code once so the service worker keeps it too.
         loadLeaflet().catch(() => {});
       })
