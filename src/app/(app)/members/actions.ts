@@ -12,7 +12,10 @@ import { fullName } from "@/lib/names";
 export type InviteState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "created"; email: string; link: string; emailed: boolean };
+  | { status: "created"; email: string; link: string; delivery: Delivery };
+
+/** How the new link went out: emailed, email failed, or not emailed (to be texted). */
+export type Delivery = "emailed" | "email-failed" | "link-only";
 
 export type ActionResult = { error: string | null };
 
@@ -22,7 +25,8 @@ const BAN_FOREVER = "876000h";
 /**
  * Creates an invite, emails it, and returns its link. Inviting an email that
  * already has a pending invite cancels the old link, so this also serves as
- * "resend". The link is shown once; only its hash is stored.
+ * "resend". With `delivery=link` in the form it skips the email, for sending
+ * the link by text. The link is shown once; only its hash is stored.
  */
 export async function createInvite(
   _prev: InviteState,
@@ -63,10 +67,15 @@ export async function createInvite(
   }
 
   const link = `${await siteOrigin()}/invite/${token}`;
-  const emailed = await sendEmail(inviteEmail(email, fullName(me), link));
+  const delivery: Delivery =
+    formData.get("delivery") === "link"
+      ? "link-only"
+      : (await sendEmail(inviteEmail(email, fullName(me), link)))
+        ? "emailed"
+        : "email-failed";
 
   refresh();
-  return { status: "created", email, link, emailed };
+  return { status: "created", email, link, delivery };
 }
 
 function inviteEmail(to: string, inviter: string, link: string) {

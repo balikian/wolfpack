@@ -72,7 +72,9 @@ async function MembersContent() {
             {invites!.map((inv) => {
               const expired = new Date(inv.expires_at) < now;
               return (
-                <li key={inv.id} className="flex flex-col gap-2 p-3">
+                // Keyed by email (one pending invite each): a new link replaces
+                // the invite row, and the new link's panel must survive that.
+                <li key={inv.email} className="flex flex-col gap-2 p-3">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-semibold">{inv.email}</span>
                     <span className={`shrink-0 text-xs ${expired ? "text-danger" : "text-muted"}`}>
@@ -80,6 +82,7 @@ async function MembersContent() {
                     </span>
                   </div>
                   <div className="flex flex-wrap items-start justify-end gap-2">
+                    <InviteForm fixedEmail={inv.email} linkOnly />
                     <InviteForm fixedEmail={inv.email} />
                     <ActionButton
                       action={revokeInvite.bind(null, inv.id)}
