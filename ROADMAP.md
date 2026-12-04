@@ -43,6 +43,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Place search on the map, trailheads and meetup spots used before as shortcuts, and a WTA link for hikes
 - [x] Spots: shared with a circle by default, exact coordinates sent only to people who can see them (map of all your spots, directions, notes; the person who added a spot or an admin edits it)
 - [x] Topo and satellite map layers (USGS, public domain, US only; sharp to zoom 16)
+- [x] The design from the phone mockup: final logo, fonts, topo background, ticket-stub events, trail-sign meetups, RSVP switch, field-notebook spots with "when it's good" months; tab bar on phones, top bar on desktop; Trailhead, Campfire and Alpine looks
 - [x] Offline spots: the new-spot page opens with no signal, saves on the phone and uploads later (each spot has a key so it's never saved twice); map areas you've viewed show offline
 - [x] Chat: Everyone room, one room per circle, one per event (Supabase Realtime); authors and admins can delete messages
 
@@ -51,7 +52,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
 - [ ] Email notifications, day-before reminders and per-member preferences or a weekly digest
 - [ ] Carpools and bring lists
-- [ ] Phone-friendly polish and install to home screen (manifest and placeholder icons done; needs a real logo)
+- [ ] Phone-friendly polish and install to home screen (manifest and logo icons done)
 - [ ] Attendance check-in (open until 48 hours after an event ends)
 - [ ] Points and leaderboard, with circle events hidden from people outside the circle
 - [ ] Trip reports
@@ -70,5 +71,5 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 3. ~~Which domain for the site and for sending email?~~ Answered: wolfpackindustries.club.
 4. Is 500 MB / 10 minutes per video OK?
 5. Should secret circles be completely invisible to people outside them? (Proposed: yes.)
-6. Is "Wolfpack" the site name? Logo concepts and a phone mockup exist; none has been picked.
+6. ~~Is "Wolfpack" the site name, and which logo?~~ Answered: Wolfpack, with the wolf-and-moon badge (confirmed Dec 3).
 7. Do the default point values feel right, and is there a prize for the yearly winner?

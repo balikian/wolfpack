@@ -14,6 +14,9 @@
 --   E  another member, in no circles
 --   F  deactivated
 -- Test Open Two is open and has no managers.
+--
+-- Real requests may exist too, so counts that could see them (an admin's,
+-- or the checks run as the database owner) look only at the test circles.
 
 begin;
 
@@ -239,7 +242,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  select count(*) into n from public.circle_join_requests;
+  -- Admins see every request, real ones too, so count only the test's circles.
+  select count(*) into n from public.circle_join_requests where circle_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c3');
   assert n = 2, 'FAIL: A should see D''s request for Test Open Two and E''s for Test Open, saw ' || n;
 
   with d as (delete from public.circle_join_requests
@@ -255,7 +259,8 @@ begin
   end;
 
   update public.circles set kind = 'secret' where id = '00000000-0000-4000-8000-0000000000c1';
-  select count(*) into n from public.circle_join_requests;
+  -- Admins see every request, real ones too, so count only the test's circles.
+  select count(*) into n from public.circle_join_requests where circle_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c3');
   assert n = 0, 'FAIL: making a circle secret left its requests behind';
 
   update public.circles set name = 'Test Open Renamed' where id = '00000000-0000-4000-8000-0000000000c2';
@@ -272,14 +277,14 @@ update public.circles set kind = 'open' where id = '00000000-0000-4000-8000-0000
 
 do $$
 begin
-  assert (select count(*) from public.circle_join_requests) = 1, 'FAIL: renaming or saving an open circle cleared its requests';
+  assert (select count(*) from public.circle_join_requests where circle_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c3')) = 1, 'FAIL: renaming or saving an open circle cleared its requests';
 end $$;
 
 delete from public.circles where id = '00000000-0000-4000-8000-0000000000c2';
 
 do $$
 begin
-  assert (select count(*) from public.circle_join_requests) = 0, 'FAIL: deleting a circle left its requests behind';
+  assert (select count(*) from public.circle_join_requests where circle_id in ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c3')) = 0, 'FAIL: deleting a circle left its requests behind';
 end $$;
 
 select 'All ask-to-join tests passed' as result;

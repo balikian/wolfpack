@@ -14,6 +14,9 @@
 --   E  deactivated, still listed in Test Mushroom Crew
 -- Spots: S1 (Test Mushroom Crew) and S2 (Everyone), both added by B.
 -- Offline key F1: used by B, then by D.
+--
+-- Real spots may exist too (someone in the pack sharing with Everyone, say),
+-- so counts look only at the test's spots: the ones B and D added.
 
 begin;
 
@@ -57,13 +60,13 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  select count(*) into n from public.spots;
+  select count(*) into n from public.spots where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d');
   assert n = 2, 'FAIL: B should see both spots, saw ' || n;
 
-  insert into public.spots (circle_id, created_by, kind, name, notes, lat, lng) values
+  insert into public.spots (circle_id, created_by, kind, name, notes, lat, lng, good_months) values
     ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000000b',
-     'berries', 'Test huckleberries', 'Late August', 46.9, -121.5),
-    (null, '00000000-0000-4000-8000-00000000000b', 'viewpoint', 'Test viewpoint', null, 47.0, -121.0);
+     'berries', 'Test huckleberries', 'Late August', 46.9, -121.5, '{8,9}'),
+    (null, '00000000-0000-4000-8000-00000000000b', 'viewpoint', 'Test viewpoint', null, 47.0, -121.0, '{}');
 
   begin
     insert into public.spots (circle_id, created_by, name, lat, lng) values
@@ -146,10 +149,25 @@ begin
   exception when check_violation then null;
   end;
 
-  -- Editing their own spot.
-  with u as (update public.spots set name = 'Test chanterelles', lat = 47.52
+  begin
+    insert into public.spots (circle_id, created_by, name, lat, lng, good_months) values
+      (null, '00000000-0000-4000-8000-00000000000b', 'Test x', 47, -121, '{8,13}');
+    raise exception 'FAIL: a 13th month was saved';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.spots (circle_id, created_by, name, lat, lng, good_months) values
+      (null, '00000000-0000-4000-8000-00000000000b', 'Test x', 47, -121, '{0}');
+    raise exception 'FAIL: a month 0 was saved';
+  exception when check_violation then null;
+  end;
+
+  -- Editing their own spot, including its months.
+  with u as (update public.spots set name = 'Test chanterelles', lat = 47.52, good_months = '{8,9,10,11}'
     where id = '00000000-0000-4000-8000-0000000005a1' returning id) select count(*) into n from u;
   assert n = 1, 'FAIL: B could not edit their own spot';
+  assert (select good_months from public.spots where id = '00000000-0000-4000-8000-0000000005a1') = '{8,9,10,11}',
+    'FAIL: the spot''s months weren''t saved';
 
   begin
     update public.spots set circle_id = '00000000-0000-4000-8000-0000000000c2'
@@ -205,7 +223,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  select count(*) into n from public.spots;
+  select count(*) into n from public.spots where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d');
   assert n = 4, 'FAIL: C should see the three circle spots and the Everyone spot, saw ' || n;
 
   with u as (update public.spots set name = 'Hacked' returning id) select count(*) into n from u;
@@ -224,7 +242,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  select count(*) into n from public.spots;
+  select count(*) into n from public.spots where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d');
   assert n = 1, 'FAIL: D should see only the Everyone spot, saw ' || n;
 
   select count(*) into n from public.spots where id = '00000000-0000-4000-8000-0000000005a1';
@@ -287,7 +305,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  select count(*) into n from public.spots;
+  select count(*) into n from public.spots where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d');
   assert n = 0, 'FAIL: a deactivated person saw spots';
 
   begin
@@ -302,7 +320,7 @@ reset role;
 
 do $$
 begin
-  assert (select count(*) from public.spots where notes = 'Admin sweep') = 1,
+  assert (select count(*) from public.spots where notes = 'Admin sweep' and created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d')) = 1,
     'FAIL: an admin''s sweeping update changed spots they can''t see (or missed the Everyone spot)';
   assert (select notes from public.spots where id = '00000000-0000-4000-8000-0000000005a2') = 'Admin sweep',
     'FAIL: the admin''s sweeping update missed the Everyone spot';
@@ -319,7 +337,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  select count(*) into n from public.spots;
+  select count(*) into n from public.spots where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d');
   assert n = 1, 'FAIL: C still saw the circle''s spots after leaving, saw ' || n;
 end $$;
 
@@ -330,7 +348,7 @@ delete from public.circles where id = '00000000-0000-4000-8000-0000000000c1';
 
 do $$
 begin
-  assert (select count(*) from public.spots where name like 'Test%') = 2,
+  assert (select count(*) from public.spots where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d')) = 2,
     'FAIL: deleting a circle should leave the Everyone spot and the other circle''s spot';
   assert not exists (select 1 from public.spots where circle_id = '00000000-0000-4000-8000-0000000000c1'),
     'FAIL: deleting a circle left its spots behind';

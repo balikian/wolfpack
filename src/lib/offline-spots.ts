@@ -13,6 +13,8 @@ export type QueuedSpot = {
   notes: string;
   lat: number;
   lng: number;
+  /** "When it's good" months (missing on spots saved before months existed). */
+  months?: number[];
   savedAt: string;
   /** Why the last upload was refused, if it was. */
   error?: string;
@@ -123,5 +125,6 @@ export function queuedSpotForm(spot: QueuedSpot): FormData {
   f.set("notes", spot.notes);
   f.set("lat", String(spot.lat));
   f.set("lng", String(spot.lng));
+  for (const m of spot.months ?? []) f.append("month", String(m));
   return f;
 }

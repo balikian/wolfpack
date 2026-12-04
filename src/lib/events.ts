@@ -3,11 +3,12 @@ import { isUuid } from "@/lib/circles";
 import { localInputToIso } from "@/lib/time";
 import { normalizeTrailUrl } from "@/lib/trails";
 
+// `color` is the kind's trail-blaze color (a CSS color from globals.css).
 export const EVENT_KINDS = {
-  hike: { label: "Hike", emoji: "🥾" },
-  party: { label: "Party", emoji: "🎉" },
-  hangout: { label: "Get-together", emoji: "🍻" },
-  other: { label: "Other", emoji: "📅" },
+  hike: { label: "Hike", emoji: "🥾", color: "var(--blaze)" },
+  party: { label: "Party", emoji: "🎉", color: "var(--berry)" },
+  hangout: { label: "Get-together", emoji: "🍻", color: "var(--gold)" },
+  other: { label: "Other", emoji: "📅", color: "var(--river)" },
 } as const;
 
 export type EventKind = keyof typeof EVENT_KINDS;

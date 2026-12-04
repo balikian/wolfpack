@@ -105,6 +105,20 @@ export function formatTime(iso: string): string {
   return timeFormatter.format(new Date(iso));
 }
 
+const stubFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: SITE_TIME_ZONE,
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+/** The date on an event's ticket stub: { weekday: "Sat", day: "6", month: "Dec" }. */
+export function stubDate(iso: string): { weekday: string; day: string; month: string } {
+  const parts = stubFormatter.formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return { weekday: get("weekday"), day: get("day"), month: get("month") };
+}
+
 /** "Sat, Dec 6 · 9:00 AM – 2:00 PM", or both days when it spans several. */
 export function formatWhen(startIso: string, endIso: string | null, now = new Date()): string {
   const start = `${formatDay(startIso, now)} · ${formatTime(startIso)}`;

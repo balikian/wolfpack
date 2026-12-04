@@ -66,16 +66,20 @@ Keep `.env.local` out of git. The Supabase secret (service-role) key never goes 
 - `src/lib/accounts.ts`: looks up an account and its membership by email (server only)
 - `src/lib/email.ts`: sends email through Resend
 - `src/lib/circles.ts`: circle types and form checks
-- `src/app/members/`: member directory (with call and text links), invites and admin tools
-- `src/app/profile/`, `src/lib/profile.ts`: your profile: edit your name and phone, see your account, circles and RSVPs
-- `src/app/circles/`: circles list, circle pages, adding, removing and managing people, and asking to join open circles (managers and admins approve)
-- `src/app/events/`: events and hikes: list, new, edit, event page with RSVPs and map
-- `src/app/spots/`, `src/lib/spots.ts`: spots (fishing holes, mushroom patches and the like): map and list, new, edit, spot page with directions. Shared with a circle by default; row-level security keeps a spot, coordinates included, from anyone outside its audience
+- `src/app/(app)/`: every signed-in page. Its `layout.tsx` is the frame: the green top bar with the logo, links along the top on desktop (`src/components/app-nav.tsx`) and a tab bar along the bottom on phones (Camp, Events, Spots, Chat, More). `more/` lists what doesn't get a tab
+- `src/app/globals.css`, `src/lib/look.ts`, `src/components/theme.tsx`: the look from the phone mockup (fonts, colors, topo background, trail blazes, trail signs, stamps, notebook paper) and the three looks: Trailhead, Campfire and Alpine. The page follows the phone (Trailhead when light, Campfire when dark) unless someone picks one on their profile page; the choice is saved in that browser
+- `src/components/badge-screen.tsx`: the full logo badge on the sign-in, invite and no-access pages
+- `src/app/(app)/members/`: member directory (with call and text links), invites and admin tools
+- `src/app/(app)/profile/`, `src/lib/profile.ts`: your profile: edit your name and phone, see your account, circles and RSVPs
+- `src/app/(app)/circles/`: circles list, circle pages, adding, removing and managing people, and asking to join open circles (managers and admins approve)
+- `src/app/(app)/events/`: events and hikes: list, new, edit, event page with RSVPs and map
+- `src/app/(app)/spots/`, `src/lib/spots.ts`: spots (fishing holes, mushroom patches and the like): map and list, new, edit, spot page with directions, notes and the months it's good. Shared with a circle by default; row-level security keeps a spot, coordinates included, from anyone outside its audience
 - `src/components/map-picker.tsx`, `map-view.tsx`, `map-common.ts`: Leaflet maps (tap to drop a pin; read-only view) with a switcher for OpenStreetMap, USGS topo and USGS satellite tiles
 - `public/sw.js`, `src/components/offline-sync.tsx`, `src/lib/offline-spots.ts`: offline spots. The service worker keeps the new-spot page, the site's code and map tiles you've viewed, so the page opens with no signal; spots saved then wait on the phone (IndexedDB) and upload when there's signal. Production builds only: test with `npm run build` and `npx next start`
-- `src/app/manifest.ts`, `public/icons/`: add to home screen (placeholder icons until a logo is picked)
+- `src/app/manifest.ts`, `public/icons/`, `src/app/icon.png`: add to home screen and the browser-tab icon, made from the head close-up of the final logo
+- `public/brand/`: the final Wolfpack logo for the site: `wolfpack-logo-full.png` (full badge, for the sign-in screen) and `wolfpack-mark-128.png` (head close-up, for the round mark in the top bar). The full-size originals and the print file live outside the repo
 - `src/components/place-field.tsx`, `place-search.ts`: place name with search-as-you-type (places used before, then Photon results) that drops the map pin
-- `src/app/chat/`, `src/components/chat/chat-room.tsx`, `src/lib/chat.ts`: chat rooms (Everyone at /chat, plus one on each event and circle page), live through Supabase Realtime
+- `src/app/(app)/chat/`, `src/components/chat/chat-room.tsx`, `src/lib/chat.ts`: chat rooms (Everyone at /chat, plus one on each event and circle page), live through Supabase Realtime
 - `src/lib/trails.ts`: WTA search links and trail link checks (WTA has no public API)
 - `src/lib/time.ts`: event times are entered and shown in Pacific time, whatever the server's clock
 - `src/app/invite/[token]/`: where an invite link lands; creates the account and signs the person in

@@ -41,7 +41,7 @@ export function ConfirmForm() {
       <input type="hidden" name="token_hash" value={tokenHash} />
       <input type="hidden" name="type" value={type} />
       {state.error ? (
-        <p className="text-sm text-amber-300" role="alert">
+        <p className="text-sm text-[#ffb38a]" role="alert">
           {state.error}{" "}
           <Link href="/login" className="underline">
             Back to sign-in

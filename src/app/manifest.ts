@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 // Lets people add Wolfpack to their phone's home screen, where it opens like
-// an app. The icons are placeholders until a logo is picked.
+// an app. The icon is the head close-up from the final logo (public/brand/).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Wolfpack",

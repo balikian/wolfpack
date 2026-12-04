@@ -28,7 +28,7 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
         className="min-h-11 rounded-md border border-on-forest/50 bg-transparent px-3 text-base"
       />
       {state.error && (
-        <p className="text-sm text-amber-300" role="alert">
+        <p className="text-sm text-[#ffb38a]" role="alert">
           {state.error}
         </p>
       )}

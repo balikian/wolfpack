@@ -1,0 +1,101 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CalendarIcon,
+  ChatIcon,
+  CircleIcon,
+  HomeIcon,
+  MapIcon,
+  MoreIcon,
+  PeopleIcon,
+  UserIcon,
+} from "./icons";
+
+type Item = { href: string; label: string; Icon: (p: { className?: string }) => React.ReactNode };
+
+// Phones: five tabs along the bottom; circles, members and profile sit
+// under More. Desktop: everything along the top bar.
+const TABS: Item[] = [
+  { href: "/", label: "Camp", Icon: HomeIcon },
+  { href: "/events", label: "Events", Icon: CalendarIcon },
+  { href: "/spots", label: "Spots", Icon: MapIcon },
+  { href: "/chat", label: "Chat", Icon: ChatIcon },
+  { href: "/more", label: "More", Icon: MoreIcon },
+];
+const TOP: Item[] = [
+  ...TABS.slice(0, 4),
+  { href: "/circles", label: "Circles", Icon: CircleIcon },
+  { href: "/members", label: "Members", Icon: PeopleIcon },
+  { href: "/profile", label: "Profile", Icon: UserIcon },
+];
+const UNDER_MORE = ["/more", "/circles", "/members", "/profile"];
+
+function isActive(href: string, path: string) {
+  if (href === "/") return path === "/";
+  if (href === "/more") return UNDER_MORE.some((p) => path === p || path.startsWith(`${p}/`));
+  return path === href || path.startsWith(`${href}/`);
+}
+
+/** Desktop: links along the top bar. */
+export function TopNav() {
+  return <TopNavView path={usePathname()} />;
+}
+
+/** The same, for a given path ("" highlights nothing, while it's loading). */
+export function TopNavView({ path }: { path: string }) {
+  return (
+    <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+      {TOP.map(({ href, label }) => {
+        const active = isActive(href, path);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`relative rounded-md px-3 py-2 text-sm font-semibold ${
+              active ? "text-on-forest" : "text-on-forest/75 hover:text-on-forest"
+            }`}
+          >
+            {label}
+            {active && <span aria-hidden className="absolute inset-x-3 -bottom-0.5 h-1 rounded-t-sm bg-blaze" />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Phones: the tab bar along the bottom. */
+export function TabBar() {
+  return <TabBarView path={usePathname()} />;
+}
+
+/** The same, for a given path ("" highlights nothing, while it's loading). */
+export function TabBarView({ path }: { path: string }) {
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-[1100] grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {TABS.map(({ href, label, Icon }) => {
+        const active = isActive(href, path);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[11px] ${
+              active ? "font-bold text-ink" : "text-muted"
+            }`}
+          >
+            {active && <span aria-hidden className="absolute inset-x-[32%] top-0 h-1 rounded-b-sm bg-blaze" />}
+            <Icon />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

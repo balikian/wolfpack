@@ -15,7 +15,7 @@ export function LoginForm() {
     <div className="flex w-full max-w-xs flex-col gap-4">
       <form action={action} className="flex flex-col gap-3">
         {linkError && (
-          <p className="text-sm text-amber-300" role="alert">
+          <p className="text-sm text-[#ffb38a]" role="alert">
             That sign-in link has expired or was already used. Request a new one.
           </p>
         )}
@@ -32,14 +32,14 @@ export function LoginForm() {
           className="min-h-11 rounded-md border border-stone-400 bg-transparent px-3 text-base"
         />
         {state.status === "invalid" && (
-          <p className="text-sm text-amber-300" role="alert">
+          <p className="text-sm text-[#ffb38a]" role="alert">
             Enter a valid email address.
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-md bg-orange-600 px-4 font-semibold text-white disabled:opacity-60"
+          className="min-h-11 rounded-md bg-blaze px-4 font-semibold text-on-blaze disabled:opacity-60"
         >
           {pending ? "Sending…" : "Email me a sign-in link"}
         </button>

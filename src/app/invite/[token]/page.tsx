@@ -4,17 +4,17 @@ import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashInviteToken, isWellFormedToken } from "@/lib/invites";
 import { AcceptForm } from "./accept-form";
+import { BadgeScreen } from "@/components/badge-screen";
 
 export const metadata: Metadata = { title: "You're invited" };
 
 export default function InvitePage({ params }: PageProps<"/invite/[token]">) {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-forest px-4 text-on-forest">
-      <h1 className="text-4xl font-black uppercase tracking-widest">Wolfpack</h1>
+    <BadgeScreen title="You're invited to Wolfpack">
       <Suspense fallback={<p>Checking your invite…</p>}>
         <InviteContent params={params} />
       </Suspense>
-    </main>
+    </BadgeScreen>
   );
 }
 

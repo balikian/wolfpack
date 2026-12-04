@@ -12,7 +12,7 @@ import {
   type ChatTarget,
 } from "@/lib/chat-types";
 import { formatDay, formatTime } from "@/lib/time";
-import { deleteChatMessage, sendChatMessage } from "@/app/chat/actions";
+import { deleteChatMessage, sendChatMessage } from "@/app/(app)/chat/actions";
 
 // Messages from the same person within this long share one name line.
 const GROUP_MS = 5 * 60 * 1000;

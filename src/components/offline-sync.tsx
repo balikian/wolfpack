@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { uploadQueuedSpot, type UploadResult } from "@/app/spots/actions";
+import { uploadQueuedSpot, type UploadResult } from "@/app/(app)/spots/actions";
 import {
   QUEUE_EVENT,
   listQueuedSpots,
@@ -148,9 +148,10 @@ export function OfflineSync() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-0 z-[1200] flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      // Just above the phone tab bar; at the bottom on desktop.
+      className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[1200] flex justify-center px-4 pb-2 md:bottom-0 md:pb-4"
     >
-      <p className="flex max-w-xl items-center gap-3 rounded-md border border-line bg-card px-4 py-2 text-sm shadow-lg">
+      <p className="flex max-w-xl items-center gap-3 rounded-lg bg-ink px-4 py-3 text-sm text-paper shadow-lg">
         <span>📍 {text}</span>
         {status.kind !== "uploading" && (
           <Link href="/spots" className="font-semibold underline">

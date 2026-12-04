@@ -1,33 +1,114 @@
 @import "tailwindcss";
 
-/* Colors from the Wolfpack phone mockup: "Trailhead" in light mode,
-   "Campfire" in dark mode. Use them as bg-paper, text-ink, bg-blaze, etc. */
+/* The Wolfpack look, from the phone mockup: a field map. Topo-map paper,
+   trail-blaze colors, trail-sign meetups, ticket-stub events and a field
+   notebook for secret spots.
+
+   Three looks. The page follows the phone (Trailhead when it's light,
+   Campfire when it's dark) unless someone picks one on their profile page,
+   which sets <html data-look="..."> (see src/components/theme.tsx).
+   Use the colors as bg-paper, text-ink, bg-blaze and so on. */
+
+/* Trailhead: light, forest green and blaze orange. */
 :root {
   --paper: #eef0e5;
   --card: #fbfcf7;
   --ink: #18221c;
   --muted: #4f5c53;
   --line: #cfd3c2;
+  --contour: #c7bc98;
+  --soft: #e2e6d6;
   --forest: #1e3a2b;
   --on-forest: #f1f3ea;
+  --sign: #5a3b22;
+  --on-sign: #f7ead2;
   --blaze: #d9541a;
   --on-blaze: #ffffff;
+  --river: #2a6a8a;
+  --gold: #c98a12;
+  --berry: #b23a48;
+  --stamp: #a3361f;
+  --on-c: #ffffff;
   --danger: #a3361f;
+  --topo-bar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='200'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1' opacity='.07'%3E%3Cpath d='M0 30C60 8 170 52 240 30'/%3E%3Cpath d='M0 72C70 50 160 98 240 72'/%3E%3Cpath d='M0 118C60 96 170 140 240 118'/%3E%3Cpath d='M0 162C70 140 160 186 240 162'/%3E%3C/g%3E%3C/svg%3E");
+  --display: var(--font-big-shoulders), "Arial Narrow", Impact, sans-serif;
+  --topo-opacity: 0.5;
+  color-scheme: light;
 }
 
+/* Campfire: dark, warm browns and a brighter blaze. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-look]) {
     --paper: #2e2823;
     --card: #3d352d;
     --ink: #fdf7ec;
     --muted: #dccdb6;
     --line: #615446;
+    --contour: #615446;
+    --soft: #4b4037;
     --forest: #1c1714;
     --on-forest: #fdf7ec;
+    --sign: #7a4f2c;
+    --on-sign: #fff3dd;
     --blaze: #ff8a3d;
     --on-blaze: #1f0e03;
+    --river: #6fb7dc;
+    --gold: #f2bc4b;
+    --berry: #f28393;
+    --stamp: #ffa588;
+    --on-c: #1f1408;
     --danger: #ffa588;
+    --topo-opacity: 0.55;
+    color-scheme: dark;
   }
+}
+:root[data-look="campfire"] {
+  --paper: #2e2823;
+  --card: #3d352d;
+  --ink: #fdf7ec;
+  --muted: #dccdb6;
+  --line: #615446;
+  --contour: #615446;
+  --soft: #4b4037;
+  --forest: #1c1714;
+  --on-forest: #fdf7ec;
+  --sign: #7a4f2c;
+  --on-sign: #fff3dd;
+  --blaze: #ff8a3d;
+  --on-blaze: #1f0e03;
+  --river: #6fb7dc;
+  --gold: #f2bc4b;
+  --berry: #f28393;
+  --stamp: #ffa588;
+  --on-c: #1f1408;
+  --danger: #ffa588;
+  --topo-opacity: 0.55;
+  color-scheme: dark;
+}
+
+/* Alpine: light, lake blue, with a slab-serif display face. */
+:root[data-look="alpine"] {
+  --paper: #eaf0f4;
+  --card: #ffffff;
+  --ink: #12212c;
+  --muted: #435666;
+  --line: #cdd9e2;
+  --contour: #b7c8d4;
+  --soft: #dde7ee;
+  --forest: #1d4e74;
+  --on-forest: #f2f7fb;
+  --sign: #2f4656;
+  --on-sign: #eef5fa;
+  --blaze: #c8501f;
+  --on-blaze: #ffffff;
+  --river: #1e6fa8;
+  --gold: #a8740b;
+  --berry: #a83a52;
+  --stamp: #6b3c8c;
+  --on-c: #ffffff;
+  --danger: #a3361f;
+  --display: var(--font-zilla-slab), Georgia, serif;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -36,17 +117,179 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-contour: var(--contour);
+  --color-soft: var(--soft);
   --color-forest: var(--forest);
   --color-on-forest: var(--on-forest);
+  --color-sign: var(--sign);
+  --color-on-sign: var(--on-sign);
   --color-blaze: var(--blaze);
   --color-on-blaze: var(--on-blaze);
+  --color-river: var(--river);
+  --color-gold: var(--gold);
+  --color-berry: var(--berry);
+  --color-stamp: var(--stamp);
+  --color-on-c: var(--on-c);
   --color-danger: var(--danger);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-work-sans), system-ui, sans-serif;
+  --font-display: var(--display);
+  --font-hand: var(--font-caveat), "Segoe Print", cursive;
 }
 
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+/* In the base layer so Tailwind classes (font-hand, say) can override them. */
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-work-sans), system-ui, sans-serif;
+  }
+
+  /* The topo map behind every page, from the mockup's "dense" pattern. The
+     SVG is a mask, so the lines take each look's contour color. It stays
+     put while the page scrolls. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--contour);
+    opacity: var(--topo-opacity);
+    -webkit-mask: url("./topo.svg") 0 0 / 400px 400px repeat;
+    mask: url("./topo.svg") 0 0 / 400px 400px repeat;
+  }
+
+  h1,
+  h2,
+  h3,
+  .display,
+  .label {
+    font-family: var(--display);
+    /* Big Shoulders' "Display" cut: the top of its optical-size axis. */
+    font-variation-settings: "opsz" 72;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--blaze);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Big condensed page titles. */
+  .display {
+    font-family: var(--display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 0.95;
+    text-wrap: balance;
+  }
+
+  /* Section labels: small caps with a dotted trail after them. */
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .label::after {
+    content: "";
+    flex: 1;
+    border-top: 2px dotted var(--contour);
+  }
+
+  /* A trail blaze: the painted mark on trees, one color per activity. */
+  .blaze {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .blaze::before {
+    content: "";
+    width: 9px;
+    height: 15px;
+    border-radius: 2px;
+    background: var(--c, var(--blaze));
+  }
+
+  /* Meetups: a wooden trail sign pointing the way. */
+  .trail-sign {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 44px 14px 18px;
+    background: var(--sign);
+    color: var(--on-sign);
+    border-radius: 6px 0 0 6px;
+    clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%);
+  }
+  .trail-sign::before,
+  .trail-sign::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.35);
+  }
+  .trail-sign::before {
+    top: 8px;
+  }
+  .trail-sign::after {
+    bottom: 8px;
+  }
+
+  /* Secret spots: a rubber stamp and a lined field notebook. */
+  .stamp {
+    flex: none;
+    margin-top: 6px;
+    padding: 6px 10px;
+    border: 3px double var(--stamp);
+    border-radius: 4px;
+    color: var(--stamp);
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 1.05;
+    text-align: center;
+    text-transform: uppercase;
+    transform: rotate(-6deg);
+  }
+  .notebook {
+    position: relative;
+    padding: 6px 14px 12px 30px;
+    border: 1px solid var(--line);
+    border-radius: 4px 8px 8px 4px;
+    background: var(--card) repeating-linear-gradient(to bottom, transparent 0 27px, var(--line) 27px 28px);
+    line-height: 28px;
+  }
+  .notebook::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 18px;
+    border-left: 1.5px solid var(--berry);
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

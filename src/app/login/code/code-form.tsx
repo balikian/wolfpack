@@ -72,14 +72,14 @@ export function CodeForm() {
           className={`${field} text-center text-2xl tracking-[0.3em]`}
         />
         {state.error && (
-          <p className="text-sm text-amber-300" role="alert">
+          <p className="text-sm text-[#ffb38a]" role="alert">
             {state.error}
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-md bg-orange-600 px-4 font-semibold text-white disabled:opacity-60"
+          className="min-h-11 rounded-md bg-blaze px-4 font-semibold text-on-blaze disabled:opacity-60"
         >
           {pending ? "Signing in…" : "Sign in"}
         </button>

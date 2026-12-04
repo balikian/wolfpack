@@ -1,18 +1,23 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Big_Shoulders, Caveat, Work_Sans, Zilla_Slab } from "next/font/google";
 import { OfflineSync } from "@/components/offline-sync";
+import { THEME_SCRIPT } from "@/lib/look";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Fonts from the phone mockup, served from this site (next/font downloads
+// them at build time, so pages never call Google).
+const bigShoulders = Big_Shoulders({
+  variable: "--font-big-shoulders",
   subsets: ["latin"],
+  axes: ["opsz"],
+  // Next has no fallback measurements for this font; skip the adjustment.
+  adjustFontFallback: false,
 });
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const workSans = Work_Sans({ variable: "--font-work-sans", subsets: ["latin"] });
+const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"] });
+// The Alpine look's display face.
+const zillaSlab = Zilla_Slab({ variable: "--font-zilla-slab", subsets: ["latin"], weight: ["600", "700"] });
 
 // No description or Open Graph tags: link previews should show non-members
 // nothing useful, and search engines are told to stay out.
@@ -26,10 +31,11 @@ export const metadata: Metadata = {
   other: { "wp-build": process.env.WP_BUILD ?? "local" },
 };
 
+// The phone's status bar matches the green top bar.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef0e5" },
-    { media: "(prefers-color-scheme: dark)", color: "#2e2823" },
+    { media: "(prefers-color-scheme: light)", color: "#1e3a2b" },
+    { media: "(prefers-color-scheme: dark)", color: "#1c1714" },
   ],
 };
 
@@ -37,9 +43,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // The look script below may set data-look before React loads.
+      suppressHydrationWarning
+      className={`${bigShoulders.variable} ${workSans.variable} ${caveat.variable} ${zillaSlab.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="flex min-h-full flex-col">
         {children}
         <Suspense fallback={null}>
           <OfflineSync />

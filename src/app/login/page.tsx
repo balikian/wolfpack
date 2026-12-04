@@ -3,13 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { devSwitcherEnabled } from "@/lib/dev";
 import { LoginForm } from "./login-form";
+import { BadgeScreen } from "@/components/badge-screen";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-forest px-4 text-on-forest">
-      <h1 className="text-4xl font-black uppercase tracking-widest">Wolfpack</h1>
+    <BadgeScreen title="Sign in to Wolfpack">
       <p>Members only.</p>
       <Suspense>
         <LoginForm />
@@ -22,6 +22,6 @@ export default function LoginPage() {
           Switch account (local testing)
         </Link>
       )}
-    </main>
+    </BadgeScreen>
   );
 }
