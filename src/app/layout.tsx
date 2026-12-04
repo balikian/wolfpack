@@ -26,8 +26,10 @@ export const metadata: Metadata = {
   title: { default: "Wolfpack", template: "%s · Wolfpack" },
   robots: { index: false, follow: false },
   // Adding the site to a phone home screen (see manifest.ts).
+  // The tab and home screen icons are files next to this one (favicon.ico,
+  // icon.png, apple-icon.png). Don't add an `icons` entry here: it replaces
+  // the tags Next writes for those files, and the tab loses its icon.
   appleWebApp: { capable: true, title: "Wolfpack", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
   // Read by the service worker to tell which deploy a kept page came from.
   other: { "wp-build": process.env.WP_BUILD ?? "local" },
 };
