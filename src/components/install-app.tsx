@@ -36,7 +36,7 @@ function detectDevice(): Device {
 }
 
 /** Which kind of device this is; null until the page runs in the browser. */
-function useDevice(): Device | null {
+export function useDevice(): Device | null {
   return useSyncExternalStore(noSubscribe, detectDevice, () => null);
 }
 

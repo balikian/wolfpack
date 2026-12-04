@@ -202,7 +202,8 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         {cant.length > 0 && <PeopleLine label="Can't go" names={cant} />}
       </section>
 
-      <section className="flex flex-col gap-2">
+      {/* Chat notifications open #chat. */}
+      <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
         <h2 className="label">Chat</h2>
         <ChatRoom
           target={{ room: "event", eventId: event.id }}

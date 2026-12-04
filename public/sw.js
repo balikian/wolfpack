@@ -1,4 +1,5 @@
-// Wolfpack service worker: lets the new-spot page open with no signal.
+// Wolfpack service worker: lets the new-spot page open with no signal, and
+// shows push notifications (see the end of this file).
 //
 // What it keeps on the phone, and nothing else:
 //   * the new-spot page (it lists only your circles' names),
@@ -192,4 +193,63 @@ async function trim(name, max) {
 async function clearPrivate() {
   await caches.delete(PAGES);
   await caches.delete(TILES);
+  // A signed-out phone stops getting the pack's notifications. The server
+  // forgets the device the next time a send to it fails.
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch {
+    // No push support here.
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Push notifications. The server (src/lib/push.ts) sends
+// { title, body, url, tag }; tapping one opens url on this site.
+// ---------------------------------------------------------------------------
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(String(data.title || "Wolfpack"), {
+      body: String(data.body || ""),
+      icon: "/icons/icon-192.png",
+      tag: data.tag ? String(data.tag) : undefined,
+      // A newer message from the same chat room still buzzes.
+      renotify: Boolean(data.tag),
+      data: { url: safePath(data.url) },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(safePath(event.notification.data && event.notification.data.url), self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // Reuse an open Wolfpack window if there is one.
+      for (const w of windows) {
+        if (new URL(w.url).origin !== self.location.origin) continue;
+        try {
+          await w.focus();
+          if (w.url !== url) await w.navigate(url);
+          return;
+        } catch {
+          break; // A window this worker doesn't control: open a new one.
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});
+
+/** Only paths on this site: a notification can't send anyone elsewhere. */
+function safePath(path) {
+  return typeof path === "string" && path.startsWith("/") && !path.startsWith("//") ? path : "/";
 }

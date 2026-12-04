@@ -1,16 +1,40 @@
-// Each person's email choices (table notification_settings). Shared by the
-// Profile form (browser) and the senders (server).
+// Each person's notification choices (table notification_settings). Shared
+// by the Profile forms (browser) and the senders (server).
 
 export type NewEventsChoice = "each" | "weekly" | "off";
 
-export type NotificationSettings = {
+export type EmailSettings = {
   new_events: NewEventsChoice;
   event_changes: boolean;
   reminders: boolean;
 };
 
+export type PushSettings = {
+  push_new_events: boolean;
+  push_event_changes: boolean;
+  push_reminders: boolean;
+  push_chat_circles: boolean;
+  push_chat_events: boolean;
+  push_chat_everyone: boolean;
+};
+
+export type NotificationSettings = EmailSettings & PushSettings;
+
+export const SETTINGS_COLUMNS =
+  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone";
+
 /** What someone gets before they've touched the settings. */
-export const DEFAULT_SETTINGS: NotificationSettings = { new_events: "each", event_changes: true, reminders: true };
+export const DEFAULT_SETTINGS: NotificationSettings = {
+  new_events: "each",
+  event_changes: true,
+  reminders: true,
+  push_new_events: true,
+  push_event_changes: true,
+  push_reminders: true,
+  push_chat_circles: true,
+  push_chat_events: true,
+  push_chat_everyone: false,
+};
 
 export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: string }[] = [
   { value: "each", label: "An email for each one", hint: "As soon as it's posted" },
@@ -18,12 +42,34 @@ export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: 
   { value: "off", label: "No emails", hint: "You'll see them on the site" },
 ];
 
-/** Reads the Profile form's email fields. */
-export function parseNotificationSettings(formData: FormData): NotificationSettings {
+export const PUSH_CHOICES: { name: keyof PushSettings; label: string; hint?: string }[] = [
+  { name: "push_new_events", label: "New events" },
+  { name: "push_event_changes", label: "Changes and cancellations", hint: "Events you said I'm in or Maybe to" },
+  { name: "push_reminders", label: "Reminder the morning before", hint: "Events you said I'm in to" },
+  { name: "push_chat_circles", label: "Chat in your circles" },
+  { name: "push_chat_events", label: "Chat in events you're going to" },
+  { name: "push_chat_everyone", label: "Pack chat", hint: "The room for everyone; it can get busy" },
+];
+
+/** Reads the Profile email form. */
+export function parseEmailSettings(formData: FormData): EmailSettings {
   const v = String(formData.get("new_events") ?? "");
   return {
     new_events: v === "weekly" || v === "off" ? v : "each",
     event_changes: formData.get("event_changes") === "on",
     reminders: formData.get("reminders") === "on",
+  };
+}
+
+/** Reads the Profile push form. */
+export function parsePushSettings(formData: FormData): PushSettings {
+  const on = (name: keyof PushSettings) => formData.get(name) === "on";
+  return {
+    push_new_events: on("push_new_events"),
+    push_event_changes: on("push_event_changes"),
+    push_reminders: on("push_reminders"),
+    push_chat_circles: on("push_chat_circles"),
+    push_chat_events: on("push_chat_events"),
+    push_chat_everyone: on("push_chat_everyone"),
   };
 }

@@ -5,7 +5,14 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { PHONE_ERROR, parseProfile } from "@/lib/profile";
 import { PACK_NAME_TAKEN } from "@/lib/names";
-import { parseNotificationSettings } from "@/lib/notification-settings";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  parseEmailSettings,
+  parsePushSettings,
+  type EmailSettings,
+  type PushSettings,
+} from "@/lib/notification-settings";
+import { parseSubscription, pushConfigured, sendPush } from "@/lib/push";
 
 export type ProfileState = { error: string | null; saved: boolean };
 
@@ -36,30 +43,96 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   return { error: null, saved: true };
 }
 
-export type EmailSettingsState = { error: string | null; saved: boolean };
+export type SettingsState = { error: string | null; saved: boolean };
 
-/** Saves which emails the signed-in person gets. Row-level security limits it to their own row. */
-export async function saveEmailSettings(_prev: EmailSettingsState, formData: FormData): Promise<EmailSettingsState> {
-  const me = await requireMember();
-  const settings = parseNotificationSettings(formData);
-
+/**
+ * Saves some of the signed-in person's notification choices: their row is
+ * updated, or made the first time with the rest left at the defaults. (An
+ * upsert would need the right to rewrite member_id, which nobody gets.)
+ * Row-level security limits it to their own row.
+ */
+async function saveSettings(memberId: string, settings: EmailSettings | PushSettings): Promise<boolean> {
   const supabase = await createClient();
-  // Update the row, or make it the first time. (An upsert would need the
-  // right to rewrite member_id, which nobody gets.)
   const { data: updated, error: updateError } = await supabase
     .from("notification_settings")
     .update(settings)
-    .eq("member_id", me.id)
+    .eq("member_id", memberId)
     .select("member_id")
     .returns<{ member_id: string }[]>();
   let error = updateError;
   if (!error && !updated?.length) {
-    ({ error } = await supabase.from("notification_settings").insert({ member_id: me.id, ...settings }));
+    ({ error } = await supabase.from("notification_settings").insert({ member_id: memberId, ...settings }));
   }
-  if (error) {
-    console.error("saveEmailSettings failed", error);
+  if (error) console.error("saving notification settings failed", error);
+  return !error;
+}
+
+/** Which emails the signed-in person gets. */
+export async function saveEmailSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  const me = await requireMember();
+  if (!(await saveSettings(me.id, parseEmailSettings(formData)))) {
     return { error: "Couldn't save your email choices. Try again.", saved: false };
   }
   refresh();
   return { error: null, saved: true };
+}
+
+/** What the signed-in person gets pushed to their phones. */
+export async function savePushSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  const me = await requireMember();
+  if (!(await saveSettings(me.id, parsePushSettings(formData)))) {
+    return { error: "Couldn't save your notification choices. Try again.", saved: false };
+  }
+  refresh();
+  return { error: null, saved: true };
+}
+
+/**
+ * Remembers this device for push notifications. The secret-key client is
+ * used so a phone that was set up for someone else moves to whoever is
+ * signed in now.
+ */
+export async function savePushDevice(raw: unknown): Promise<{ ok: boolean }> {
+  const me = await requireMember();
+  const sub = parseSubscription(raw);
+  if (!sub) return { ok: false };
+  const { error } = await createAdminClient()
+    .from("push_subscriptions")
+    .upsert(
+      { endpoint: sub.endpoint, member_id: me.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+      { onConflict: "endpoint" },
+    );
+  if (error) console.error("savePushDevice failed", error);
+  return { ok: !error };
+}
+
+/** Forgets this device (only if it's the signed-in person's). */
+export async function forgetPushDevice(endpoint: string): Promise<void> {
+  const me = await requireMember();
+  if (typeof endpoint !== "string" || endpoint.length > 1000) return;
+  await createAdminClient().from("push_subscriptions").delete().eq("endpoint", endpoint).eq("member_id", me.id);
+}
+
+// A few test notifications a minute per person is plenty.
+const recentTests = new Map<string, number[]>();
+
+/** Sends a notification to the signed-in person's own devices, even from localhost. */
+export async function sendTestPush(): Promise<{ sent: number; error: string | null }> {
+  const me = await requireMember();
+  if (!pushConfigured()) return { sent: 0, error: "Notifications aren't set up on the server yet." };
+  const now = Date.now();
+  const times = (recentTests.get(me.id) ?? []).filter((t) => now - t < 60_000);
+  if (times.length >= 3) return { sent: 0, error: "Give it a minute." };
+  recentTests.set(me.id, [...times, now]);
+
+  const sent = await sendPush(
+    [
+      {
+        memberId: me.id,
+        message: { title: "Wolfpack", body: "Notifications are working. Awoo!", url: "/profile#notifications", tag: "test" },
+      },
+    ],
+    { force: true },
+  );
+  return sent > 0 ? { sent, error: null } : { sent, error: "Couldn't reach this phone. Try turning notifications off and on." };
 }

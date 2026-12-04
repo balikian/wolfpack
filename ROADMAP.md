@@ -52,6 +52,8 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 
 - [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
 - [x] Email notifications: new events (each, or a Monday roundup), changes and cancellations for people going, day-before reminders, and per-member choices on Profile
+- [x] Push notifications on phones (iPhone home screen app, Android, desktop browsers): events like the emails, plus chat in your circles and events you're going to; Pack chat off by default; per-member choices and a test button on Profile
+- [ ] Unread dots: a marker on circles, events and chats with something new since you last looked
 - [ ] Carpools and bring lists
 - [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
 - [ ] Phone-friendly polish
@@ -63,7 +65,6 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 ## Later (not in v1)
 
 - Google sign-in, limited to emails that were already invited
-- Phone push notifications
 - Private one-to-one messages
 
 ## Open questions

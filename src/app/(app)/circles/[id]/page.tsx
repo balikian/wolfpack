@@ -256,7 +256,8 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       {myRow && (
-        <section className="flex flex-col gap-2">
+        // Chat notifications open #chat.
+        <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
           <h2 className="label">Chat</h2>
           <ChatRoom
             target={{ room: "circle", circleId: circle.id }}

@@ -2,9 +2,9 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { NEW_EVENTS_CHOICES, type NotificationSettings } from "@/lib/notification-settings";
-import { saveEmailSettings, type EmailSettingsState } from "./actions";
+import { saveEmailSettings, type SettingsState } from "./actions";
 
-const initial: EmailSettingsState = { error: null, saved: false };
+const initial: SettingsState = { error: null, saved: false };
 
 /** Which emails this person gets about events. */
 export function EmailSettings({ settings }: { settings: NotificationSettings }) {
@@ -32,7 +32,7 @@ export function EmailSettings({ settings }: { settings: NotificationSettings }) 
               name="new_events"
               value={c.value}
               defaultChecked={settings.new_events === c.value}
-              className="mt-1 size-5 accent-[var(--forest)]"
+              className="mt-1 size-5 shrink-0 accent-[var(--forest)]"
             />
             <span className="flex flex-col">
               <span>{c.label}</span>
@@ -49,7 +49,7 @@ export function EmailSettings({ settings }: { settings: NotificationSettings }) 
             type="checkbox"
             name="event_changes"
             defaultChecked={settings.event_changes}
-            className="mt-1 size-5 accent-[var(--forest)]"
+            className="mt-1 size-5 shrink-0 accent-[var(--forest)]"
           />
           <span className="flex flex-col">
             <span>When the time or place changes, or it&apos;s cancelled</span>
@@ -61,7 +61,7 @@ export function EmailSettings({ settings }: { settings: NotificationSettings }) 
             type="checkbox"
             name="reminders"
             defaultChecked={settings.reminders}
-            className="mt-1 size-5 accent-[var(--forest)]"
+            className="mt-1 size-5 shrink-0 accent-[var(--forest)]"
           />
           <span className="flex flex-col">
             <span>A reminder the morning before</span>

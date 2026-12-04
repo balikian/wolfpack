@@ -36,10 +36,10 @@ export async function sendEmail(email: Email): Promise<boolean> {
  * Whether notification emails really go out. Only the live site sends them;
  * everywhere else (localhost shares the real database, so a test event would
  * otherwise email the whole pack) they're printed to the server log instead.
- * EMAIL_NOTIFICATIONS=on sends them anyway, for testing on purpose.
+ * SEND_NOTIFICATIONS=on sends them anyway, for testing on purpose.
  */
 export function notificationsLive(): boolean {
-  return process.env.VERCEL_ENV === "production" || process.env.EMAIL_NOTIFICATIONS === "on";
+  return process.env.VERCEL_ENV === "production" || process.env.SEND_NOTIFICATIONS === "on";
 }
 
 /**

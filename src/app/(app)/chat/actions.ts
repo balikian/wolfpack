@@ -1,6 +1,8 @@
 "use server";
 
+import { after } from "next/server";
 import { requireMember } from "@/lib/members";
+import { notifyChatMessage } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
 import {
@@ -45,6 +47,8 @@ export async function sendChatMessage(target: ChatTarget, text: string): Promise
     console.error("sendChatMessage failed", error);
     return { message: null, error: "Couldn't send. Try again." };
   }
+  // Phone notifications go out after the reply.
+  after(() => notifyChatMessage(data, me.id));
   return { message: data, error: null };
 }
 

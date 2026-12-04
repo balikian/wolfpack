@@ -4,18 +4,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml, notificationsLive, sendNotificationEmails, type Email } from "@/lib/email";
 import { EVENT_COLUMNS, EVENT_KINDS, type EventRow } from "@/lib/events";
 import { fullName } from "@/lib/names";
-import { DEFAULT_SETTINGS, type NotificationSettings } from "@/lib/notification-settings";
+import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
+import { clip, sendPush } from "@/lib/push";
+import type { ChatMessage } from "@/lib/chat-types";
 import { addDays, dayStartIso, formatDay, formatTime, formatWhen, siteDay, weekdayOf } from "@/lib/time";
 
-// Email notifications about events. Who gets one follows the same rule as
-// who can see the event (Everyone, or only that circle's members), then each
-// person's settings (notification_settings; no row means the defaults).
-// The secret-key client is used because people's addresses live in the
-// sign-in accounts; callers have already checked the person acting.
+// Notifications about events and chat, by email and push. Who gets one
+// follows the same rule as who can see the thing (Everyone, or only that
+// circle's members), then each person's settings (notification_settings;
+// no row means the defaults). The secret-key client is used because
+// people's addresses and devices are private; callers have already checked
+// the person acting.
 //
 // Each sender catches its own errors: a failed email never breaks the page.
 
-type Person = { id: string; email: string; name: string; settings: NotificationSettings };
+/** `name` is "Real (Pack)"; `short` is the pack name, or the real name. */
+type Person = { id: string; email: string; name: string; short: string; settings: NotificationSettings };
 type People = Map<string, Person>;
 type Admin = SupabaseClient;
 
@@ -37,7 +41,7 @@ async function loadPeople(admin: Admin): Promise<People> {
         .returns<{ id: string; display_name: string; pack_name: string | null }[]>(),
       admin
         .from("notification_settings")
-        .select("member_id, new_events, event_changes, reminders")
+        .select(`member_id, ${SETTINGS_COLUMNS}`)
         .returns<(NotificationSettings & { member_id: string })[]>(),
       // A few dozen accounts: one page covers everyone.
       admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
@@ -55,12 +59,16 @@ async function loadPeople(admin: Admin): Promise<People> {
       id: m.id,
       email,
       name: fullName(m),
-      settings: s
-        ? { new_events: s.new_events, event_changes: s.event_changes, reminders: s.reminders }
-        : DEFAULT_SETTINGS,
+      short: m.pack_name || m.display_name,
+      settings: s ? { ...DEFAULT_SETTINGS, ...withoutId(s) } : DEFAULT_SETTINGS,
     });
   }
   return people;
+}
+
+function withoutId<T extends { member_id: string }>({ member_id: _, ...rest }: T): Omit<T, "member_id"> {
+  void _;
+  return rest;
 }
 
 /** Circle id → its members' ids. */
@@ -186,7 +194,18 @@ export async function notifyNewEvent(eventId: string, actorId: string): Promise<
           link: { href, label: "See it and RSVP" },
         }),
       );
-    await sendNotificationEmails(emails);
+    const pushes = [...people.values()]
+      .filter((p) => p.id !== actorId && p.settings.push_new_events && canSee(p.id, e.circle_id, circles))
+      .map((p) => ({
+        memberId: p.id,
+        message: {
+          title: `New ${kindWord(e)}: ${e.title}`,
+          body: `${formatWhen(e.starts_at, e.ends_at)} · from ${poster}`,
+          url: `/events/${e.id}`,
+          tag: `event-${e.id}`,
+        },
+      }));
+    await Promise.all([sendNotificationEmails(emails), sendPush(pushes)]);
   } catch (err) {
     console.error("notifyNewEvent failed", err);
   }
@@ -238,9 +257,22 @@ export async function notifyEventChanged(before: EventRow, after: EventRow, acto
     const who = people.get(actorId)?.name ?? "Someone";
     const href = `${siteUrl()}/events/${after.id}`;
 
-    const emails = (rsvps ?? [])
+    const coming = (rsvps ?? [])
       .map((r) => people.get(r.member_id))
-      .filter((p): p is Person => !!p && p.id !== actorId && p.settings.event_changes && canSee(p.id, after.circle_id, circles))
+      .filter((p): p is Person => !!p && p.id !== actorId && canSee(p.id, after.circle_id, circles));
+    const pushes = coming
+      .filter((p) => p.settings.push_event_changes)
+      .map((p) => ({
+        memberId: p.id,
+        message: {
+          title: `Changed: ${after.title}`,
+          body: clip(changes.map((c) => `${c.label}: ${c.value}`).join(" · "), 180),
+          url: `/events/${after.id}`,
+          tag: `event-${after.id}`,
+        },
+      }));
+    const emails = coming
+      .filter((p) => p.settings.event_changes)
       .map((p) =>
         layout({
           to: p.email,
@@ -250,7 +282,7 @@ export async function notifyEventChanged(before: EventRow, after: EventRow, acto
           link: { href, label: "See the event" },
         }),
       );
-    await sendNotificationEmails(emails);
+    await Promise.all([sendNotificationEmails(emails), sendPush(pushes)]);
   } catch (err) {
     console.error("notifyEventChanged failed", err);
   }
@@ -271,9 +303,22 @@ export async function notifyEventCancelled(
     const people = await loadPeople(admin);
     const who = people.get(actorId)?.name ?? "Someone";
 
-    const emails = rsvpMemberIds
+    const coming = rsvpMemberIds
       .map((id) => people.get(id))
-      .filter((p): p is Person => !!p && p.id !== actorId && p.settings.event_changes)
+      .filter((p): p is Person => !!p && p.id !== actorId);
+    const pushes = coming
+      .filter((p) => p.settings.push_event_changes)
+      .map((p) => ({
+        memberId: p.id,
+        message: {
+          title: `Cancelled: ${e.title}`,
+          body: `${formatWhen(e.starts_at, e.ends_at)} is off. ${who} cancelled it.`,
+          url: "/events",
+          tag: `event-${e.id}`,
+        },
+      }));
+    const emails = coming
+      .filter((p) => p.settings.event_changes)
       .map((p) =>
         layout({
           to: p.email,
@@ -283,7 +328,7 @@ export async function notifyEventCancelled(
           link: { href: `${siteUrl()}/events`, label: "See other events" },
         }),
       );
-    await sendNotificationEmails(emails);
+    await Promise.all([sendNotificationEmails(emails), sendPush(pushes)]);
   } catch (err) {
     console.error("notifyEventCancelled failed", err);
   }
@@ -340,17 +385,36 @@ export async function sendDailyEmails(now = new Date()): Promise<DailyResult> {
       .eq("event_id", e.id)
       .eq("status", "going")
       .returns<{ member_id: string }[]>();
+    // One claim covers both the email and the push for each person.
     const wanting = (rsvps ?? [])
       .map((r) => people.get(r.member_id))
-      .filter((p): p is Person => !!p && p.settings.reminders && canSee(p.id, e.circle_id, circles));
+      .filter(
+        (p): p is Person =>
+          !!p && (p.settings.reminders || p.settings.push_reminders) && canSee(p.id, e.circle_id, circles),
+      );
     const claimed = await claim(admin, "reminder", `${e.id}:${tomorrow}`, wanting.map((p) => p.id));
     const circle = await circleName(admin, e.circle_id);
-    const emails = wanting
-      .filter((p) => claimed.has(p.id))
+    const mine = wanting.filter((p) => claimed.has(p.id));
+    const when = formatTime(e.meetup_at ?? e.starts_at);
+    await sendPush(
+      mine
+        .filter((p) => p.settings.push_reminders)
+        .map((p) => ({
+          memberId: p.id,
+          message: {
+            title: `Tomorrow: ${e.title}`,
+            body: e.meetup_at && e.meetup_name ? `Meet at ${e.meetup_name}, ${when}` : `${when}${e.location_name ? ` · ${e.location_name}` : ""}`,
+            url: `/events/${e.id}`,
+            tag: `event-${e.id}`,
+          },
+        })),
+    );
+    const emails = mine
+      .filter((p) => p.settings.reminders)
       .map((p) =>
         layout({
           to: p.email,
-          subject: `Tomorrow: ${e.title} at ${formatTime(e.meetup_at ?? e.starts_at)}`,
+          subject: `Tomorrow: ${e.title} at ${when}`,
           intro: `Reminder: you're in for ${e.title} tomorrow.`,
           lines: eventLines(e, circle),
           link: { href: `${siteUrl()}/events/${e.id}`, label: "See the event" },
@@ -405,4 +469,66 @@ export async function sendDailyEmails(now = new Date()): Promise<DailyResult> {
   }
 
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Chat: push only (an email per message would be too much)
+// ---------------------------------------------------------------------------
+
+/**
+ * A new chat message, pushed to the room's people who want it: the circle's
+ * members, the people going to the event (I'm in or Maybe), or everyone for
+ * the Pack chat. Notifications from one room replace each other on a phone.
+ */
+export async function notifyChatMessage(m: ChatMessage, authorId: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const people = await loadPeople(admin);
+    const author = people.get(authorId)?.short ?? "Someone";
+    const body = clip(m.body);
+
+    let title: string;
+    let url: string;
+    let tag: string;
+    let to: Person[];
+    if (m.room === "circle" && m.circle_id) {
+      const [{ data: rows }, name] = await Promise.all([
+        admin.from("circle_members").select("member_id").eq("circle_id", m.circle_id).returns<{ member_id: string }[]>(),
+        circleName(admin, m.circle_id),
+      ]);
+      title = `${author} in ${name ?? "your circle"}`;
+      url = `/circles/${m.circle_id}#chat`;
+      tag = `chat-circle-${m.circle_id}`;
+      to = (rows ?? []).map((r) => people.get(r.member_id)).filter((p): p is Person => !!p && p.settings.push_chat_circles);
+    } else if (m.room === "event" && m.event_id) {
+      const [{ data: event }, { data: rsvps }, circles] = await Promise.all([
+        admin.from("events").select("title, circle_id").eq("id", m.event_id).maybeSingle<{ title: string; circle_id: string | null }>(),
+        admin
+          .from("event_rsvps")
+          .select("member_id")
+          .eq("event_id", m.event_id)
+          .in("status", ["going", "maybe"])
+          .returns<{ member_id: string }[]>(),
+        loadCircleMembers(admin),
+      ]);
+      if (!event) return;
+      title = `${author} · ${event.title}`;
+      url = `/events/${m.event_id}#chat`;
+      tag = `chat-event-${m.event_id}`;
+      to = (rsvps ?? [])
+        .map((r) => people.get(r.member_id))
+        .filter((p): p is Person => !!p && p.settings.push_chat_events && canSee(p.id, event.circle_id, circles));
+    } else {
+      title = `${author} in Pack chat`;
+      url = "/chat";
+      tag = "chat-everyone";
+      to = [...people.values()].filter((p) => p.settings.push_chat_everyone);
+    }
+
+    await sendPush(
+      to.filter((p) => p.id !== authorId).map((p) => ({ memberId: p.id, message: { title, body, url, tag } })),
+    );
+  } catch (err) {
+    console.error("notifyChatMessage failed", err);
+  }
 }
