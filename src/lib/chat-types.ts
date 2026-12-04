@@ -1,6 +1,9 @@
 // Chat types and limits shared by the server and the browser.
 
 /** Which room: the Everyone room, a circle's room or an event's room. */
+/** Someone who may have written in a room: their full name, real name (for initials) and photo link. */
+export type ChatPerson = { name: string; realName: string; avatar: string | null };
+
 export type ChatTarget =
   | { room: "everyone" }
   | { room: "circle"; circleId: string }

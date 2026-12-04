@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { CHAT_COLUMNS, CHAT_PAGE, type ChatMessage, type ChatTarget } from "@/lib/chat-types";
+import { CHAT_COLUMNS, CHAT_PAGE, type ChatMessage, type ChatPerson, type ChatTarget } from "@/lib/chat-types";
+import { avatarUrl } from "@/lib/avatars";
 import { fullName, type Named } from "@/lib/names";
 
 /**
@@ -24,7 +25,11 @@ export async function loadChat(target: ChatTarget): Promise<{ messages: ChatMess
   return { messages: rows.slice(0, CHAT_PAGE).reverse(), more: rows.length > CHAT_PAGE };
 }
 
-/** Display names by member id, for labelling messages. */
-export function nameMap(members: ({ id: string } & Named)[]): Record<string, string> {
-  return Object.fromEntries(members.map((m) => [m.id, fullName(m)]));
+/** Names and photos by member id, for labelling messages. */
+export function chatPeople(
+  members: ({ id: string; avatar_path?: string | null } & Named)[],
+): Record<string, ChatPerson> {
+  return Object.fromEntries(
+    members.map((m) => [m.id, { name: fullName(m), realName: m.display_name, avatar: avatarUrl(m.avatar_path) }]),
+  );
 }

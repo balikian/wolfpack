@@ -25,14 +25,22 @@ import { PhotoGrid } from "@/components/photos/photo-grid";
 import { PhotoUploader } from "@/components/photos/photo-uploader";
 import { EventPoster } from "@/components/photos/event-poster";
 import { loadPhotos, loadPhotoSpace } from "@/lib/photos";
-import { loadChat, nameMap } from "@/lib/chat";
+import { loadChat, chatPeople } from "@/lib/chat";
 import { deleteEvent } from "../actions";
 import { NavIcon } from "@/components/icons";
 import { fullName } from "@/lib/names";
+import { avatarUrl } from "@/lib/avatars";
+import { Avatar } from "@/components/avatar";
 
 export const metadata: Metadata = { title: "Event" };
 
-type MemberName = { id: string; display_name: string; pack_name: string | null; status: string };
+type MemberName = {
+  id: string;
+  display_name: string;
+  pack_name: string | null;
+  status: string;
+  avatar_path: string | null;
+};
 
 export default function EventPage({ params }: PageProps<"/events/[id]">) {
   return (
@@ -72,7 +80,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
       .select("event_id, member_id, status")
       .eq("event_id", id)
       .returns<Rsvp[]>(),
-    supabase.from("members").select("id, display_name, pack_name, status").returns<MemberName[]>(),
+    supabase.from("members").select("id, display_name, pack_name, status, avatar_path").returns<MemberName[]>(),
     event.circle_id
       ? supabase
           .from("circles")
@@ -85,16 +93,20 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     loadPhotoSpace(),
   ]);
 
+  const byId = new Map((members ?? []).map((m) => [m.id, m]));
   const nameOf = new Map((members ?? []).map((m) => [m.id, fullName(m)]));
   const activeIds = new Set(
     (members ?? []).filter((m) => m.status === "active").map((m) => m.id),
   );
   const answers = (rsvps ?? []).filter((r) => activeIds.has(r.member_id));
-  const people = (status: Rsvp["status"]) =>
+  const people = (status: Rsvp["status"]): Person[] =>
     answers
       .filter((r) => r.status === status)
-      .map((r) => nameOf.get(r.member_id) ?? "Someone")
-      .sort((a, b) => a.localeCompare(b));
+      .flatMap((r) => {
+        const m = byId.get(r.member_id);
+        return m ? [{ id: m.id, name: fullName(m), realName: m.display_name, avatar: avatarUrl(m.avatar_path) }] : [];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   const going = people("going");
   const maybe = people("maybe");
   const cant = people("no");
@@ -216,9 +228,9 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         <h2 className="label">
           {isOver ? "Who said they would go" : "Who is coming"}
         </h2>
-        <PeopleLine label="Going" names={going} />
-        {maybe.length > 0 && <PeopleLine label="Maybe" names={maybe} />}
-        {cant.length > 0 && <PeopleLine label="Can't go" names={cant} />}
+        <Faces label="Going" people={going} />
+        {maybe.length > 0 && <Faces label="Maybe" people={maybe} />}
+        {cant.length > 0 && <PeopleLine label="Can't go" names={cant.map((p) => p.name)} />}
       </section>
 
       {/* The Photos page links to #photos. */}
@@ -239,7 +251,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           target={{ room: "event", eventId: event.id }}
           initial={chat.messages}
           more={chat.more}
-          names={nameMap(members ?? [])}
+          people={chatPeople(members ?? [])}
           meId={me.id}
           isAdmin={me.role === "admin"}
           nowIso={now.toISOString()}
@@ -325,6 +337,29 @@ function Place({
           )}
         </span>
       </div>
+    </div>
+  );
+}
+
+type Person = { id: string; name: string; realName: string; avatar: string | null };
+
+/** Going and Maybe: each person's photo with their name. */
+function Faces({ label, people }: { label: string; people: Person[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="font-semibold">
+        {label} ({people.length}){people.length === 0 && <span className="font-normal text-muted">: nobody yet</span>}
+      </p>
+      {people.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-2">
+          {people.map((p) => (
+            <li key={p.id} className="flex min-w-0 items-center gap-2">
+              <Avatar name={p.realName} url={p.avatar} size={32} />
+              <span className="text-sm">{p.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

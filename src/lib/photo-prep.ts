@@ -41,7 +41,7 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
 
 // An <img> applies the photo's rotation (EXIF orientation) when drawn, in
 // every current browser, and Safari can open iPhone HEIC photos this way.
-function loadImage(file: File): Promise<HTMLImageElement> {
+export function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);

@@ -12,6 +12,8 @@ import { LookPicker } from "@/components/theme";
 import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
 import { EmailSettings } from "./email-settings";
 import { PushSettings } from "./push-settings";
+import { AvatarEditor } from "@/components/avatar-editor";
+import { avatarUrl } from "@/lib/avatars";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -66,6 +68,16 @@ async function ProfileContent() {
 
   return (
     <>
+      <section className="flex flex-col gap-3">
+        <h2 className={heading}>Your photo</h2>
+        <div className="rounded-md border border-line bg-card p-3">
+          <AvatarEditor meId={me.id} name={me.display_name} url={avatarUrl(me.avatar_path)} />
+          <p className="mt-3 text-xs text-muted">
+            Everyone in the pack sees it: next to your name, your chat messages and your RSVPs.
+          </p>
+        </div>
+      </section>
+
       <section className="flex flex-col gap-3">
         <h2 className={heading}>About you</h2>
         <div className="rounded-md border border-line bg-card p-3">

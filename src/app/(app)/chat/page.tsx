@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
-import { loadChat, nameMap } from "@/lib/chat";
+import { loadChat, chatPeople } from "@/lib/chat";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { MarkSeen } from "@/components/unread";
 
@@ -33,8 +33,8 @@ async function EveryoneRoom() {
     loadChat({ room: "everyone" }),
     supabase
       .from("members")
-      .select("id, display_name, pack_name")
-      .returns<{ id: string; display_name: string; pack_name: string | null }[]>(),
+      .select("id, display_name, pack_name, avatar_path")
+      .returns<{ id: string; display_name: string; pack_name: string | null; avatar_path: string | null }[]>(),
   ]);
   return (
     <>
@@ -43,7 +43,7 @@ async function EveryoneRoom() {
         target={{ room: "everyone" }}
         initial={messages}
         more={more}
-        names={nameMap(members ?? [])}
+        people={chatPeople(members ?? [])}
         meId={me.id}
         isAdmin={me.role === "admin"}
         nowIso={new Date().toISOString()}

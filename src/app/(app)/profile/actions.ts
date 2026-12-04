@@ -13,6 +13,8 @@ import {
   type PushSettings,
 } from "@/lib/notification-settings";
 import { parseSubscription, pushConfigured, sendPush } from "@/lib/push";
+import { isOwnAvatarPath } from "@/lib/avatars";
+import { emptyPhotoTrashLater } from "@/lib/photos";
 
 export type ProfileState = { error: string | null; saved: boolean };
 
@@ -41,6 +43,31 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
 
   refresh();
   return { error: null, saved: true };
+}
+
+/**
+ * Makes a file the signed-in person just uploaded their profile photo, or
+ * (with null) removes it. The database checks the file is theirs and is in
+ * the bucket, and queues the old one for deletion.
+ */
+export async function setMyAvatar(path: string | null): Promise<{ error: string | null }> {
+  const me = await requireMember();
+  if (path !== null && !isOwnAvatarPath(path, me.id)) return { error: "Couldn't save your photo." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("members")
+    .update({ avatar_path: path })
+    .eq("id", me.id)
+    .select("id")
+    .returns<{ id: string }[]>();
+  if (error || !data?.length) {
+    console.error("setMyAvatar failed", error);
+    return { error: path ? "Couldn't save your photo. Try again." : "Couldn't remove your photo. Try again." };
+  }
+  emptyPhotoTrashLater();
+  refresh();
+  return { error: null };
 }
 
 export type SettingsState = { error: string | null; saved: boolean };

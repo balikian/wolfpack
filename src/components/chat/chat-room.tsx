@@ -9,11 +9,13 @@ import {
   mergeMessages,
   realtimeFilter,
   type ChatMessage,
+  type ChatPerson,
   type ChatTarget,
 } from "@/lib/chat-types";
 import { formatDay, formatTime } from "@/lib/time";
 import { deleteChatMessage, sendChatMessage } from "@/app/(app)/chat/actions";
 import { useUnread } from "@/components/unread";
+import { Avatar } from "@/components/avatar";
 
 // Messages from the same person within this long share one name line.
 const GROUP_MS = 5 * 60 * 1000;
@@ -27,7 +29,7 @@ export function ChatRoom({
   target,
   initial,
   more,
-  names,
+  people,
   meId,
   isAdmin,
   nowIso,
@@ -37,7 +39,7 @@ export function ChatRoom({
   target: ChatTarget;
   initial: ChatMessage[];
   more: boolean;
-  names: Record<string, string>;
+  people: Record<string, ChatPerson>;
   meId: string;
   isAdmin: boolean;
   nowIso: string;
@@ -142,7 +144,7 @@ export function ChatRoom({
 
   async function remove(m: ChatMessage) {
     const mine = m.author_id === meId;
-    if (!window.confirm(mine ? "Delete your message?" : `Delete ${names[m.author_id ?? ""] ?? "this"}'s message?`)) {
+    if (!window.confirm(mine ? "Delete your message?" : `Delete ${people[m.author_id ?? ""]?.name ?? "this"}'s message?`)) {
       return;
     }
     const result = await deleteChatMessage(m.id);
@@ -176,6 +178,7 @@ export function ChatRoom({
             Date.parse(m.created_at) - Date.parse(prev.created_at) < GROUP_MS;
           const mine = m.author_id === meId;
           const canDelete = !m.deleted_at && (mine || isAdmin);
+          const person = people[m.author_id ?? ""];
           return (
             <div key={m.id} className="flex flex-col">
               {newDay && (
@@ -183,39 +186,48 @@ export function ChatRoom({
                   {day}
                 </p>
               )}
-              <div className={`group flex flex-col ${mine ? "items-end" : "items-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
-                {!grouped && (
-                  <p className="px-1 text-xs text-muted">
-                    <span className="font-semibold">
-                      {mine ? "You" : (names[m.author_id ?? ""] ?? "Someone")}
-                    </span>{" "}
-                    · {formatTime(m.created_at)}
-                  </p>
-                )}
-                <div className={`flex max-w-[85%] items-end gap-1 ${mine ? "flex-row-reverse" : ""}`}>
-                  {m.deleted_at ? (
-                    <p className="rounded-lg border border-dashed border-line px-3 py-1.5 text-sm italic text-muted">
-                      Message deleted
-                    </p>
+              {/* Others' messages have their photo beside the first of a run. */}
+              <div className={`flex items-start gap-2 ${grouped ? "mt-0.5" : "mt-2"}`}>
+                {!mine &&
+                  (grouped ? (
+                    <span aria-hidden className="w-8 shrink-0" />
                   ) : (
-                    <p
-                      className={`whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 ${
-                        mine ? "bg-forest text-on-forest" : "border border-line"
-                      }`}
-                    >
-                      <Linked text={m.body} />
+                    <Avatar name={person?.realName ?? "?"} url={person?.avatar ?? null} size={32} className="mt-0.5" />
+                  ))}
+                <div className={`group flex min-w-0 flex-1 flex-col ${mine ? "items-end" : "items-start"}`}>
+                  {!grouped && (
+                    <p className="px-1 text-xs text-muted">
+                      <span className="font-semibold">
+                        {mine ? "You" : (person?.name ?? "Someone")}
+                      </span>{" "}
+                      · {formatTime(m.created_at)}
                     </p>
                   )}
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => remove(m)}
-                      className="shrink-0 rounded px-1 text-xs text-muted underline opacity-60 hover:opacity-100 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                      aria-label="Delete message"
-                    >
-                      Delete
-                    </button>
-                  )}
+                  <div className={`flex max-w-[85%] items-end gap-1 ${mine ? "flex-row-reverse" : ""}`}>
+                    {m.deleted_at ? (
+                      <p className="rounded-lg border border-dashed border-line px-3 py-1.5 text-sm italic text-muted">
+                        Message deleted
+                      </p>
+                    ) : (
+                      <p
+                        className={`whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 ${
+                          mine ? "bg-forest text-on-forest" : "border border-line"
+                        }`}
+                      >
+                        <Linked text={m.body} />
+                      </p>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => remove(m)}
+                        className="shrink-0 rounded px-1 text-xs text-muted underline opacity-60 hover:opacity-100 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                        aria-label="Delete message"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

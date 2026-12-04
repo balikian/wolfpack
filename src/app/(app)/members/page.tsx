@@ -6,8 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionButton } from "@/components/action-button";
 import { normalizePhone, phoneTarget } from "@/lib/profile";
 import { InviteForm } from "./invite-form";
-import { revokeInvite, setMemberRole, setMemberStatus } from "./actions";
+import { removeMemberAvatar, revokeInvite, setMemberRole, setMemberStatus } from "./actions";
 import { fullName } from "@/lib/names";
+import { avatarUrl } from "@/lib/avatars";
+import { Avatar } from "@/components/avatar";
 
 export const metadata: Metadata = { title: "Members" };
 
@@ -38,7 +40,7 @@ async function MembersContent() {
 
   const { data: members } = await supabase
     .from("members")
-    .select("id, display_name, pack_name, role, status, phone")
+    .select("id, display_name, pack_name, role, status, phone, avatar_path")
     .order("display_name")
     .returns<(Member & { phone: string | null })[]>();
 
@@ -106,35 +108,51 @@ async function MembersContent() {
         <ul className="flex flex-col divide-y divide-line rounded-md border border-line bg-card">
           {visible.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <div className="flex min-w-0 flex-col">
-                <span className={`truncate font-semibold ${m.status === "deactivated" ? "text-muted line-through" : ""}`}>
-                  {fullName(m)}
-                  {m.id === me.id && <span className="font-normal text-muted"> (you)</span>}
-                </span>
-                <span className="text-xs text-muted">
-                  {m.role === "admin" ? "Admin" : "Member"}
-                  {m.status === "deactivated" && " · Deactivated"}
-                </span>
-                {m.phone && m.status === "active" && normalizePhone(m.phone) === m.phone && (
-                  <span className="flex flex-wrap gap-x-3 text-sm">
-                    <span className="text-muted">{m.phone}</span>
-                    <a href={`tel:${phoneTarget(m.phone)}`} className="font-semibold underline">
-                      Call
-                    </a>
-                    <a href={`sms:${phoneTarget(m.phone)}`} className="font-semibold underline">
-                      Text
-                    </a>
+              <div className="flex min-w-0 items-center gap-3">
+                <Avatar
+                  name={m.display_name}
+                  url={avatarUrl(m.avatar_path)}
+                  size={44}
+                  className={m.status === "deactivated" ? "opacity-50" : ""}
+                />
+                <div className="flex min-w-0 flex-col">
+                  <span className={`truncate font-semibold ${m.status === "deactivated" ? "text-muted line-through" : ""}`}>
+                    {fullName(m)}
+                    {m.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                   </span>
-                )}
-                {m.id === me.id && (
-                  <Link href="/profile" className="text-sm underline">
-                    {m.phone ? "Edit your profile" : "Add your phone number"}
-                  </Link>
-                )}
+                  <span className="text-xs text-muted">
+                    {m.role === "admin" ? "Admin" : "Member"}
+                    {m.status === "deactivated" && " · Deactivated"}
+                  </span>
+                  {m.phone && m.status === "active" && normalizePhone(m.phone) === m.phone && (
+                    <span className="flex flex-wrap gap-x-3 text-sm">
+                      <span className="text-muted">{m.phone}</span>
+                      <a href={`tel:${phoneTarget(m.phone)}`} className="font-semibold underline">
+                        Call
+                      </a>
+                      <a href={`sms:${phoneTarget(m.phone)}`} className="font-semibold underline">
+                        Text
+                      </a>
+                    </span>
+                  )}
+                  {m.id === me.id && (
+                    <Link href="/profile" className="text-sm underline">
+                      {!m.avatar_path ? "Add your photo" : m.phone ? "Edit your profile" : "Add your phone number"}
+                    </Link>
+                  )}
+                </div>
               </div>
 
               {isAdmin && m.id !== me.id && (
                 <div className="flex flex-wrap items-start gap-2">
+                  {m.avatar_path && (
+                    <ActionButton
+                      action={removeMemberAvatar.bind(null, m.id)}
+                      label="Remove photo"
+                      pendingLabel="Removing…"
+                      confirmText={`Take down ${fullName(m)}'s profile photo? They can add a new one.`}
+                    />
+                  )}
                   {m.status === "active" &&
                     (m.role === "admin" ? (
                       <ActionButton

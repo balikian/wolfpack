@@ -8,6 +8,8 @@ import { findAccountByEmail } from "@/lib/accounts";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { newInviteToken, normalizeEmail, siteOrigin } from "@/lib/invites";
 import { fullName } from "@/lib/names";
+import { isUuid } from "@/lib/circles";
+import { emptyPhotoTrashLater } from "@/lib/photos";
 
 export type InviteState =
   | { status: "idle" }
@@ -158,6 +160,22 @@ export async function setMemberStatus(
     };
   }
 
+  refresh();
+  return { error: null };
+}
+
+/** Takes down someone's profile photo. They can add another. */
+export async function removeMemberAvatar(memberId: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!isUuid(memberId)) return { error: "Couldn't remove the photo." };
+  const supabase = await createClient();
+  // The database re-checks that the caller is an admin.
+  const { error } = await supabase.rpc("remove_avatar", { member: memberId });
+  if (error) {
+    console.error("removeMemberAvatar failed", error);
+    return { error: "Couldn't remove the photo." };
+  }
+  emptyPhotoTrashLater();
   refresh();
   return { error: null };
 }

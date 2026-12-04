@@ -12,7 +12,7 @@ import { CircleForm } from "../circle-form";
 import { AddMemberForm } from "./add-member-form";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { MarkSeen } from "@/components/unread";
-import { loadChat, nameMap } from "@/lib/chat";
+import { loadChat, chatPeople } from "@/lib/chat";
 import {
   addCircleMember,
   approveJoinRequest,
@@ -26,6 +26,8 @@ import {
   updateCircle,
 } from "../actions";
 import { fullName } from "@/lib/names";
+import { avatarUrl } from "@/lib/avatars";
+import { Avatar } from "@/components/avatar";
 
 export const metadata: Metadata = { title: "Circle" };
 
@@ -68,7 +70,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       .returns<CircleMembership[]>(),
     supabase
       .from("members")
-      .select("id, display_name, pack_name, role, status")
+      .select("id, display_name, pack_name, role, status, avatar_path")
       .order("display_name")
       .returns<Member[]>(),
     // Empty unless this person is in the circle (row-level security).
@@ -205,17 +207,25 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
               const canToggleManager = canAddRemove && m.status === "active";
               return (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                  <div className="flex min-w-0 flex-col">
-                    <span
-                      className={`truncate font-semibold ${m.status === "deactivated" ? "text-muted line-through" : ""}`}
-                    >
-                      {fullName(m)}
-                      {isMe && <span className="font-normal text-muted"> (you)</span>}
-                    </span>
-                    <span className="text-xs text-muted">
-                      {m.isManager ? "Manager" : "Member"}
-                      {m.status === "deactivated" && " · Deactivated"}
-                    </span>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar
+                      name={m.display_name}
+                      url={avatarUrl(m.avatar_path)}
+                      size={40}
+                      className={m.status === "deactivated" ? "opacity-50" : ""}
+                    />
+                    <div className="flex min-w-0 flex-col">
+                      <span
+                        className={`truncate font-semibold ${m.status === "deactivated" ? "text-muted line-through" : ""}`}
+                      >
+                        {fullName(m)}
+                        {isMe && <span className="font-normal text-muted"> (you)</span>}
+                      </span>
+                      <span className="text-xs text-muted">
+                        {m.isManager ? "Manager" : "Member"}
+                        {m.status === "deactivated" && " · Deactivated"}
+                      </span>
+                    </div>
                   </div>
                   {(canToggleManager || canRemove) && (
                     <div className="flex flex-wrap items-start gap-2">
@@ -265,7 +275,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
             target={{ room: "circle", circleId: circle.id }}
             initial={chat.messages}
             more={chat.more}
-            names={nameMap(everyone)}
+            people={chatPeople(everyone)}
             meId={me.id}
             isAdmin={isAdmin}
             nowIso={new Date().toISOString()}

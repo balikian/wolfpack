@@ -37,7 +37,10 @@ insert into storage.objects (bucket_id, name, metadata) values
   ('photos', '11111111-1111-4111-8111-111111111111/77777777-7777-4777-8777-777777777777.jpg', '{"size": 800000}'),
   ('photos', '11111111-1111-4111-8111-111111111111/77777777-7777-4777-8777-777777777777-thumb.jpg', '{"size": 40000}'),
   ('photos', '22222222-2222-4222-8222-222222222222/88888888-8888-4888-8888-888888888888.jpg', '{"size": 700000}'),
-  ('photos', '22222222-2222-4222-8222-222222222222/88888888-8888-4888-8888-888888888888-thumb.jpg', '{"size": 35000}');
+  ('photos', '22222222-2222-4222-8222-222222222222/88888888-8888-4888-8888-888888888888-thumb.jpg', '{"size": 35000}'),
+  ('photos', '11111111-1111-4111-8111-111111111111/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-avatar.jpg', '{"size": 50000}');
+update public.members set avatar_path = '11111111-1111-4111-8111-111111111111/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-avatar.jpg'
+  where id = '11111111-1111-4111-8111-111111111111';
 insert into public.albums (id, circle_id, created_by, title) values
   ('99999999-9999-4999-8999-999999999999', '44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', 'Real secret album');
 insert into public.photos (album_id, event_id, uploaded_by, path, thumb_path, width, height) values

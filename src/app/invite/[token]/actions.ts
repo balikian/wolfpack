@@ -84,5 +84,6 @@ export async function acceptInvite(
     return { error: "Something went wrong. Try the link again in a minute." };
   }
 
-  redirect("/");
+  // A chance to add a photo first (it can be skipped).
+  redirect("/welcome");
 }

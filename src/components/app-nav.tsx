@@ -11,8 +11,8 @@ import {
   MoreIcon,
   PeopleIcon,
   PhotoIcon,
-  UserIcon,
 } from "./icons";
+import { Avatar } from "./avatar";
 import { NewDot, useHasUnread } from "./unread";
 
 type Item = {
@@ -41,7 +41,7 @@ const TOP: Item[] = [
   { href: "/photos", label: "Photos", Icon: PhotoIcon },
   { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/members", label: "Members", Icon: PeopleIcon },
-  { href: "/profile", label: "Profile", Icon: UserIcon },
+  // Profile is your photo, at the end of the top bar (ProfileLink).
 ];
 const UNDER_MORE = ["/more", "/photos", "/circles", "/members", "/profile"];
 
@@ -112,6 +112,21 @@ export function TabBarView({ path }: { path: string }) {
         );
       })}
     </nav>
+  );
+}
+
+/** Your photo in the top bar, linking to your profile; ringed while you're there. */
+export function ProfileLink({ name, url }: { name: string; url: string | null }) {
+  const active = isActive("/profile", usePathname());
+  return (
+    <Link
+      href="/profile"
+      aria-label="Your profile"
+      aria-current={active ? "page" : undefined}
+      className={`flex size-10 shrink-0 rounded-full ring-2 ${active ? "ring-blaze" : "ring-on-forest/70 hover:ring-on-forest"}`}
+    >
+      <Avatar name={name} url={url} size={40} />
+    </Link>
   );
 }
 

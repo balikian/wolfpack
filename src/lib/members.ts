@@ -9,6 +9,8 @@ export type Member = {
   pack_name: string | null;
   role: "admin" | "member";
   status: "active" | "deactivated";
+  /** The profile photo's file, if they've added one (see src/lib/avatars.ts). */
+  avatar_path: string | null;
 };
 
 /**
@@ -25,7 +27,7 @@ export const getCurrentMember = cache(
 
     const { data: member } = await supabase
       .from("members")
-      .select("id, display_name, pack_name, role, status")
+      .select("id, display_name, pack_name, role, status, avatar_path")
       .eq("id", userId)
       .maybeSingle<Member>();
 

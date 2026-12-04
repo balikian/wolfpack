@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { TabBar, TabBarView, TopNav, TopNavView } from "@/components/app-nav";
+import { ProfileLink, TabBar, TabBarView, TopNav, TopNavView } from "@/components/app-nav";
 import { UnreadOnNavigate, UnreadProvider } from "@/components/unread";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentMember } from "@/lib/members";
+import { avatarUrl } from "@/lib/avatars";
 
 // The frame around every signed-in page: the green top bar with the logo
 // (and, on desktop, the main links), and on phones a tab bar at the bottom.
@@ -43,6 +45,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<TopNavView path="" />}>
             <TopNav />
           </Suspense>
+          {/* Your photo, linking to your profile. Holds its space while it loads. */}
+          <Suspense fallback={<span aria-hidden className="size-10 shrink-0" />}>
+            <MyPhotoLink />
+          </Suspense>
         </div>
       </header>
       <div className="flex flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
@@ -62,4 +68,11 @@ async function PackCount() {
     .eq("status", "active");
   if (error || !count) return null;
   return <>{count} in the pack</>;
+}
+
+/** The signed-in person's photo (or initials) in the top bar. */
+async function MyPhotoLink() {
+  const { member } = await getCurrentMember();
+  if (!member) return null;
+  return <ProfileLink name={member.display_name} url={avatarUrl(member.avatar_path)} />;
 }

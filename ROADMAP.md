@@ -29,14 +29,14 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 
 - [x] Invite flow: admin enters email, single-use link expires in 7 days (emailed through Resend; the admin can also copy the link)
 - [x] Email invite links automatically through Resend
-- [ ] Profile photo when joining (needs photo storage)
+- [x] Profile photos: offered right after joining (skippable) and on Profile; drag and zoom to fit the circle; shown in the top bar, Members, circle member lists, event RSVPs and beside chat messages; initials until there is one; admins can take one down
 - [x] App scaffold: Next.js 16, Supabase client, sign-in required on every page, noindex everywhere
 - [x] Magic-link sign-in (one click in the email; the page signs in with a script so mail scanners can't use the link up)
 - [x] Send sign-in email through Resend SMTP
 - [x] Members directory and admin tools (new link, cancel invite, deactivate, reactivate, make or remove admin)
 - [x] Circles: open and secret, circle managers, instant loss of access on removal
 - [x] Circle managers choose other managers; a circle with managers always keeps at least one
-- [x] Profile page: your name, role, the circles you're in and the ones you manage, and your RSVPs (editable name and phone; the phone shows as call and text links in the members list; photo once storage exists)
+- [x] Profile page: your name, role, the circles you're in and the ones you manage, and your RSVPs (editable name, phone and photo; the phone shows as call and text links in the members list)
 - [x] Access-core database: members, invites, circles, circle membership, audit log, and row-level security on every table using one shared audience rule (Everyone or one circle), with tests
 - [x] Open circles: "ask to join" requests that the circle's managers or an admin approve (shown on the circle page and as a notice on their home page)
 - [x] Events and hikes with RSVPs, map pin and optional meetup spot and time (any member can create one, for Everyone or a circle they're in)
