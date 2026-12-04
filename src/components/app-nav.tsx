@@ -18,7 +18,7 @@ type Item = { href: string; label: string; Icon: (p: { className?: string }) => 
 // Phones: five tabs along the bottom; circles, members and profile sit
 // under More. Desktop: everything along the top bar.
 const TABS: Item[] = [
-  { href: "/", label: "Camp", Icon: HomeIcon },
+  { href: "/", label: "Basecamp", Icon: HomeIcon },
   { href: "/events", label: "Events", Icon: CalendarIcon },
   { href: "/spots", label: "Spots", Icon: MapIcon },
   { href: "/chat", label: "Chat", Icon: ChatIcon },

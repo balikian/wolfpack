@@ -257,6 +257,26 @@ begin
     'FAIL: deleting a circle did not delete its events';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Kinds of event: the seven on offer, and nothing else
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  k text;
+begin
+  foreach k in array array['hike', 'fishing', 'mushrooms', 'camping', 'party', 'hangout', 'other'] loop
+    insert into public.events (created_by, kind, title, starts_at)
+      values ('00000000-0000-4000-8000-00000000000b', k, 'Test kind ' || k, now() + interval '1 day');
+  end loop;
+
+  begin
+    insert into public.events (created_by, kind, title, starts_at)
+      values ('00000000-0000-4000-8000-00000000000b', 'rave', 'Test kind rave', now() + interval '1 day');
+    raise exception 'FAIL: an event of an unknown kind was saved';
+  exception when check_violation then null;
+  end;
+end $$;
+
 select 'All events tests passed' as result;
 
 rollback;

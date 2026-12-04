@@ -33,6 +33,7 @@ async function NewEventForm() {
     <EventForm
       action={createEvent}
       initial={blankEvent}
+      isNew
       kinds={kindOptions}
       audiences={audienceOptions(circles)}
       timeZoneLabel={SITE_TIME_ZONE_LABEL}

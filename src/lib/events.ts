@@ -4,11 +4,17 @@ import { localInputToIso } from "@/lib/time";
 import { normalizeTrailUrl } from "@/lib/trails";
 
 // `color` is the kind's trail-blaze color (a CSS color from globals.css).
+// `startTime` is what a new event's start time is set to when that kind is
+// picked: outdoor trips start early, parties in the evening. The labels
+// read naturally in emails ("posted a mushroom hunt").
 export const EVENT_KINDS = {
-  hike: { label: "Hike", emoji: "🥾", color: "var(--blaze)" },
-  party: { label: "Party", emoji: "🎉", color: "var(--berry)" },
-  hangout: { label: "Get-together", emoji: "🍻", color: "var(--gold)" },
-  other: { label: "Other", emoji: "📅", color: "var(--river)" },
+  hike: { label: "Hike", emoji: "🥾", color: "var(--blaze)", startTime: "08:00" },
+  fishing: { label: "Fishing trip", emoji: "🎣", color: "var(--river)", startTime: "08:00" },
+  mushrooms: { label: "Mushroom hunt", emoji: "🍄", color: "var(--gold)", startTime: "08:00" },
+  camping: { label: "Camping trip", emoji: "⛺", color: "var(--forest)", startTime: "08:00" },
+  party: { label: "Party", emoji: "🎉", color: "var(--berry)", startTime: "18:00" },
+  hangout: { label: "Get-together", emoji: "🍻", color: "var(--gold)", startTime: "18:00" },
+  other: { label: "Other", emoji: "📅", color: "var(--river)", startTime: "08:00" },
 } as const;
 
 export type EventKind = keyof typeof EVENT_KINDS;

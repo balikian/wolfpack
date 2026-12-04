@@ -26,6 +26,8 @@ export type EventFormValues = {
 };
 
 type Option = { value: string; label: string };
+/** An event kind, with the start time a new event of that kind gets. */
+type KindOption = Option & { startTime: string };
 
 const input = "min-h-11 rounded-md border border-line bg-card px-3 text-base font-normal";
 const labelCls = "flex flex-col gap-1 text-sm font-semibold";
@@ -39,17 +41,23 @@ export function EventForm({
   timeZoneLabel,
   submitLabel,
   history,
+  isNew = false,
 }: {
   action: (prev: FormResult, formData: FormData) => Promise<FormResult>;
   initial: EventFormValues;
-  kinds: Option[];
+  kinds: KindOption[];
   audiences: Option[];
   timeZoneLabel: string;
   submitLabel: string;
   history: { places: SavedPlace[]; meetups: SavedPlace[] };
+  /** A new event: picking a kind sets its usual start time. */
+  isNew?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   const [kind, setKind] = useState(initial.kind);
+  const [startTime, setStartTime] = useState(initial.starts_time);
+  // Once someone types a time, picking another kind leaves it alone.
+  const [timeTyped, setTimeTyped] = useState(!isNew);
   const [placeName, setPlaceName] = useState(initial.location_name);
   const [trailUrl, setTrailUrl] = useState(initial.trail_url);
   const isHike = kind === "hike";
@@ -81,7 +89,12 @@ export function EventForm({
             <select
               name="kind"
               value={kind}
-              onChange={(e) => setKind(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setKind(next);
+                const time = kinds.find((k) => k.value === next)?.startTime;
+                if (!timeTyped && time) setStartTime(time);
+              }}
               className={input}
             >
               {kinds.map((k) => (
@@ -150,7 +163,11 @@ export function EventForm({
               type="time"
               name="starts_time"
               required
-              defaultValue={initial.starts_time}
+              value={startTime}
+              onChange={(e) => {
+                setStartTime(e.target.value);
+                setTimeTyped(true);
+              }}
               className={input}
             />
           </label>

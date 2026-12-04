@@ -7,6 +7,7 @@ import type { EventFormValues } from "./event-form";
 export const kindOptions = Object.entries(EVENT_KINDS).map(([value, k]) => ({
   value,
   label: `${k.emoji} ${k.label}`,
+  startTime: k.startTime,
 }));
 
 export function audienceOptions(circles: Circle[]) {
@@ -19,16 +20,16 @@ export function audienceOptions(circles: Circle[]) {
   ];
 }
 
-// New events start at 8:00 AM; the date is left for the person to choose.
-export const DEFAULT_START_TIME = "08:00";
-
+// A new event starts as a hike at the hike's start time; picking another
+// kind moves the time to that kind's (until the time is changed by hand).
+// The date is left for the person to choose.
 export const blankEvent: EventFormValues = {
   kind: "hike",
   title: "",
   description: "",
   audience: "everyone",
   starts_date: "",
-  starts_time: DEFAULT_START_TIME,
+  starts_time: EVENT_KINDS.hike.startTime,
   ends_date: "",
   ends_time: "",
   location_name: "",
