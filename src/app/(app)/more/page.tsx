@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { devSwitcherEnabled } from "@/lib/dev";
 import { CircleIcon, PeopleIcon, UserIcon } from "@/components/icons";
+import { InstallHelp } from "@/components/install-app";
 
 export const metadata: Metadata = { title: "More" };
 
@@ -51,6 +52,10 @@ async function MoreContent() {
           </li>
         ))}
       </ul>
+      <section className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
+        <h2 className="label">Add to home screen</h2>
+        <InstallHelp />
+      </section>
       <div className="flex flex-wrap gap-3">
         {devSwitcherEnabled && (
           <Link

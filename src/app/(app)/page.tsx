@@ -5,6 +5,7 @@ import { requireMember } from "@/lib/members";
 import { EventList } from "./events/event-list";
 import { RsvpButtons } from "./events/[id]/rsvp-buttons";
 import { PlusIcon } from "@/components/icons";
+import { InstallBanner } from "@/components/install-app";
 import { SITE_TIME_ZONE } from "@/lib/time";
 import { loadUpcoming } from "./events/data";
 import { createClient } from "@/lib/supabase/server";
@@ -89,6 +90,8 @@ async function Welcome() {
           {thisWeek === 0 ? "Nothing this week" : thisWeek === 1 ? "1 thing this week" : `${thisWeek} things this week`}
         </p>
       </header>
+
+      <InstallBanner />
 
       {asking.length > 0 && (
         <section className="flex flex-col gap-2 rounded-lg border border-blaze bg-card p-3">

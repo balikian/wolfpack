@@ -4,6 +4,7 @@ import { startTransition, useActionState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { verifyCode, type CodeState } from "../actions";
+import { useInstalledApp } from "@/components/install-app";
 
 const initial: CodeState = { error: null };
 
@@ -18,13 +19,17 @@ const field =
 export function CodeForm() {
   const [state, action, pending] = useActionState(verifyCode, initial);
   const sentTo = useSearchParams().get("email")?.trim() ?? "";
+  const inApp = useInstalledApp();
 
   return (
     <div className="flex w-full max-w-xs flex-col gap-4">
       {sentTo ? (
         <p className="text-center" role="status">
           If <strong className="break-all">{sentTo}</strong> belongs to a member, a
-          sign-in email is on its way. Tap the link in it, or enter its code here.
+          sign-in email is on its way.{" "}
+          {inApp
+            ? "Enter its code here. (Its link opens your browser, not this app.)"
+            : "Tap the link in it, or enter its code here."}
         </p>
       ) : (
         <p className="text-center">Enter your email and the code from your sign-in email.</p>

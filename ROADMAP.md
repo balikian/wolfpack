@@ -53,7 +53,8 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
 - [ ] Email notifications, day-before reminders and per-member preferences or a weekly digest
 - [ ] Carpools and bring lists
-- [ ] Phone-friendly polish and install to home screen (manifest and logo icons done)
+- [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
+- [ ] Phone-friendly polish
 - [ ] Attendance check-in (open until 48 hours after an event ends)
 - [ ] Points and leaderboard, with circle events hidden from people outside the circle
 - [ ] Trip reports

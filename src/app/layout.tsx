@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Big_Shoulders, Caveat, Work_Sans, Zilla_Slab } from "next/font/google";
 import { OfflineSync } from "@/components/offline-sync";
 import { THEME_SCRIPT } from "@/lib/look";
+import { INSTALL_SCRIPT } from "@/lib/install";
 import "./globals.css";
 
 // Fonts from the phone mockup, served from this site (next/font downloads
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
         {children}
