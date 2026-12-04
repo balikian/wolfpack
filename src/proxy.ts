@@ -4,12 +4,15 @@ import { devSwitcherEnabled } from "@/lib/dev";
 
 // Paths a signed-out visitor may load. Everything else redirects to /login.
 // /invite/<token> pages check their own token before showing anything.
+// /api/cron/* is called by Vercel's scheduler with CRON_SECRET.
 // /dev/switch is added only when the local account switcher is on.
 const PUBLIC_PATHS = [
   "/login",
   "/auth/callback",
   "/auth/confirm",
   "/invite",
+  // The daily email job checks its own secret.
+  "/api/cron",
   ...(devSwitcherEnabled ? ["/dev/switch"] : []),
 ];
 

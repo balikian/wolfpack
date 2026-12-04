@@ -144,6 +144,16 @@
     font-family: var(--font-work-sans), system-ui, sans-serif;
   }
 
+  /* Tailwind 4 leaves buttons with the arrow cursor; give every clickable
+     control the hand, except while it's disabled. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    cursor: pointer;
+  }
+
   /* The topo map behind every page, from the mockup's "dense" pattern. The
      SVG is a mask, so the lines take each look's contour color. It stays
      put while the page scrolls. */

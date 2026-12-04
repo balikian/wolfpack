@@ -51,7 +51,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 ## Step 4: Media and polish
 
 - [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
-- [ ] Email notifications, day-before reminders and per-member preferences or a weekly digest
+- [x] Email notifications: new events (each, or a Monday roundup), changes and cancellations for people going, day-before reminders, and per-member choices on Profile
 - [ ] Carpools and bring lists
 - [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
 - [ ] Phone-friendly polish
@@ -75,3 +75,4 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 5. Should secret circles be completely invisible to people outside them? (Proposed: yes.)
 6. ~~Is "Wolfpack" the site name, and which logo?~~ Answered: Wolfpack, with the wolf-and-moon badge (confirmed Dec 3).
 7. Do the default point values feel right, and is there a prize for the yearly winner?
+8. Are free OpenStreetMap tiles (plus the USGS topo and satellite layers) enough, or do we want a paid map provider?

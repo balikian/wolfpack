@@ -2,10 +2,12 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
-import { parseEventForm, type RsvpStatus } from "@/lib/events";
+import { EVENT_COLUMNS, parseEventForm, type EventRow, type RsvpStatus } from "@/lib/events";
+import { notifyEventCancelled, notifyEventChanged, notifyNewEvent } from "@/lib/notify";
 
 // Every write runs as the signed-in person, so row-level security decides:
 // anyone can post to Everyone or to a circle they're in; the creator and
@@ -41,6 +43,8 @@ export async function createEvent(_prev: FormResult, formData: FormData): Promis
     .from("event_rsvps")
     .insert({ event_id: data.id, member_id: me.id, status: "going" });
 
+  // Emails go out after the page has moved on.
+  after(() => notifyNewEvent(data.id, me.id));
   redirect(`/events/${data.id}`);
 }
 
@@ -49,33 +53,58 @@ export async function updateEvent(
   _prev: FormResult,
   formData: FormData,
 ): Promise<FormResult> {
-  await requireMember();
+  const me = await requireMember();
   if (!isUuid(eventId)) return { error: "That event doesn't exist." };
   const parsed = parseEventForm(formData);
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  // The event as it was, to tell people what changed.
+  const { data: before } = await supabase
+    .from("events")
+    .select(EVENT_COLUMNS)
+    .eq("id", eventId)
+    .maybeSingle<EventRow>();
   const { data, error } = await supabase
     .from("events")
     .update(parsed.fields)
     .eq("id", eventId)
-    .select("id");
+    .select(EVENT_COLUMNS)
+    .returns<EventRow[]>();
   if (error) {
     console.error("updateEvent failed", error);
     return { error: writeError(error) };
   }
   if (!data?.length) return { error: "Only the person who made this event or an admin can edit it." };
 
+  const updated = data[0];
+  if (before) after(() => notifyEventChanged(before, updated, me.id));
   redirect(`/events/${eventId}`);
 }
 
 export async function deleteEvent(eventId: string): Promise<FormResult> {
-  await requireMember();
+  const me = await requireMember();
   if (!isUuid(eventId)) return { error: "That event doesn't exist." };
 
   const supabase = await createClient();
+  // Who was coming, read now because the RSVPs are deleted with the event.
+  const [{ data: event }, { data: rsvps }] = await Promise.all([
+    supabase.from("events").select(EVENT_COLUMNS).eq("id", eventId).maybeSingle<EventRow>(),
+    supabase
+      .from("event_rsvps")
+      .select("member_id")
+      .eq("event_id", eventId)
+      .in("status", ["going", "maybe"])
+      .returns<{ member_id: string }[]>(),
+  ]);
   const { data, error } = await supabase.from("events").delete().eq("id", eventId).select("id");
   if (error || !data?.length) return { error: "Couldn't delete the event." };
+
+  // Only events that hadn't happened yet count as cancelled.
+  if (event && new Date(event.starts_at) > new Date()) {
+    const ids = (rsvps ?? []).map((r) => r.member_id);
+    after(() => notifyEventCancelled(event, ids, me.id));
+  }
 
   redirect("/events");
 }

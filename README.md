@@ -39,7 +39,7 @@ Set these in the Supabase dashboard:
 SQL lives in `supabase/`:
 
 - `migrations/`: schema changes, applied in filename order. Paste each new one into the Supabase SQL editor and run it once.
-- `tests/`: checks the access rules (who can see and change what), one file per migration: `access_core_test.sql`, `events_test.sql`, `circle_managers_test.sql`, `event_trail_links_test.sql`, `chat_test.sql`, `profile_test.sql`, `circle_join_requests_test.sql` and `spots_test.sql`. They check the rules as of the latest migration, so run them after all migrations. Safe to run on the live project at any time: each works inside one transaction and rolls everything back. A single row saying "All … tests passed" means every check passed; a failure stops with a message starting `FAIL:`.
+- `tests/`: checks the access rules (who can see and change what), one file per migration: `access_core_test.sql`, `events_test.sql`, `circle_managers_test.sql`, `event_trail_links_test.sql`, `chat_test.sql`, `profile_test.sql`, `circle_join_requests_test.sql`, `spots_test.sql` and `notifications_test.sql`. They check the rules as of the latest migration, so run them after all migrations. Safe to run on the live project at any time: each works inside one transaction and rolls everything back. A single row saying "All … tests passed" means every check passed; a failure stops with a message starting `FAIL:`.
 - `bootstrap_admin.sql`: run once to make yourself the first admin. Fill in your name and email in the editor; don't commit them.
 
 How access works: a sign-in account alone grants nothing. A person needs an active row in `members`. Shared content is visible to Everyone (`circle_id` is null) or to one circle, checked by `public.can_see(circle_id)`. Secret circles are invisible to non-members, and admins can manage a secret circle's membership without seeing its content.
@@ -54,6 +54,8 @@ How access works: a sign-in account alone grants nothing. A person needs an acti
 | `SUPABASE_SECRET_KEY` | Supabase secret key, server only. In Vercel set it as type Secret; never prefix it with `NEXT_PUBLIC_` |
 | `DEV_ACCOUNT_SWITCHER` | Local only. `on` enables the account switcher at `/dev/switch` under `npm run dev`. Never set it in Vercel |
 | `RESEND_API_KEY` | Resend key for invite emails, server only, sending access to `mail.wolfpackindustries.club`. In Vercel set it as type Secret |
+| `CRON_SECRET` | A long random string, server only. Vercel sends it when it calls the daily email job (`/api/cron/daily`, scheduled in `vercel.json` for 16:00 UTC: 8 AM Pacific in winter, 9 AM in summer); the job refuses calls without it. In Vercel set it as type Secret |
+| `EMAIL_NOTIFICATIONS` | Leave empty. Event emails only go out from the live site (`VERCEL_ENV=production`); elsewhere they are printed to the server log, because localhost uses the real database and real addresses. `on` sends them anyway |
 | `ANTHROPIC_API_KEY` | Anthropic API key for the pack name generator, server only. Use a key just for this site (so its usage and spending limit are separate). In Vercel set it as type Secret. Without it the generator says it isn't set up |
 
 Keep `.env.local` out of git. The Supabase secret (service-role) key never goes in this repo; set it only in Vercel's environment variables when a feature needs it.
@@ -66,6 +68,7 @@ Keep `.env.local` out of git. The Supabase secret (service-role) key never goes 
 - `src/lib/members.ts`: `requireMember()` and `requireAdmin()` for pages and actions
 - `src/lib/accounts.ts`: looks up an account and its membership by email (server only)
 - `src/lib/email.ts`: sends email through Resend
+- `src/lib/notify.ts`, `src/app/api/cron/daily/`: event emails. New events, changes and cancellations are sent right after the change (Next `after()`); the daily job sends day-before reminders and the Monday roundup, recording each in `notifications_sent` so a retried run never sends twice. Recipients follow the event's audience, then each person's choices on their Profile (`notification_settings`)
 - `src/lib/circles.ts`: circle types and form checks
 - `src/app/(app)/`: every signed-in page. Its `layout.tsx` is the frame: the green top bar with the logo, links along the top on desktop (`src/components/app-nav.tsx`) and a tab bar along the bottom on phones (Camp, Events, Spots, Chat, More). `more/` lists what doesn't get a tab
 - `src/app/globals.css`, `src/lib/look.ts`, `src/components/theme.tsx`: the look from the phone mockup (fonts, colors, topo background, trail blazes, trail signs, stamps, notebook paper) and the three looks: Trailhead, Campfire and Alpine. The page follows the phone (Trailhead when light, Campfire when dark) unless someone picks one on their profile page; the choice is saved in that browser

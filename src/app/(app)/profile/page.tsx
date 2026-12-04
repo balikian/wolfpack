@@ -9,6 +9,8 @@ import { EventList } from "../events/event-list";
 import { loadUpcoming } from "../events/data";
 import { ProfileForm } from "./profile-form";
 import { LookPicker } from "@/components/theme";
+import { DEFAULT_SETTINGS, type NotificationSettings } from "@/lib/notification-settings";
+import { EmailSettings } from "./email-settings";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -36,7 +38,7 @@ async function ProfileContent() {
   const now = new Date();
   const supabase = await createClient();
 
-  const [{ data: claims }, { data: profile }, { data: circleRows }, upcoming] = await Promise.all([
+  const [{ data: claims }, { data: profile }, { data: circleRows }, upcoming, { data: emailSettings }] = await Promise.all([
     supabase.auth.getClaims(),
     supabase.from("members").select("phone, created_at").eq("id", me.id).single<Profile>(),
     supabase
@@ -45,6 +47,11 @@ async function ProfileContent() {
       .eq("member_id", me.id)
       .returns<MyCircle[]>(),
     loadUpcoming(me.id, now),
+    supabase
+      .from("notification_settings")
+      .select("new_events, event_changes, reminders")
+      .eq("member_id", me.id)
+      .maybeSingle<NotificationSettings>(),
   ]);
 
   const email = typeof claims?.claims?.email === "string" ? claims.claims.email : null;
@@ -68,6 +75,14 @@ async function ProfileContent() {
       <section className="flex flex-col gap-3">
         <h2 className={heading}>Look</h2>
         <LookPicker />
+      </section>
+
+      {/* Every notification email links here. */}
+      <section id="emails" className="flex scroll-mt-20 flex-col gap-3">
+        <h2 className={heading}>Emails</h2>
+        <div className="rounded-md border border-line bg-card p-3">
+          <EmailSettings settings={emailSettings ?? DEFAULT_SETTINGS} />
+        </div>
       </section>
 
       <section className="flex flex-col gap-2">

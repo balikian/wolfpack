@@ -66,6 +66,28 @@ export function isoToLocalInput(iso: string | null): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
+/** The site-time calendar day of an instant: "2026-12-06". */
+export function siteDay(date: Date): string {
+  return isoToLocalInput(date.toISOString()).slice(0, 10);
+}
+
+/** A calendar day ("2026-12-06") moved by `n` days. */
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** 0 for Sunday through 6 for Saturday. */
+export function weekdayOf(day: string): number {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** When a site-time day begins, as an ISO timestamp (midnight always exists here). */
+export function dayStartIso(day: string): string {
+  return localInputToIso(`${day}T00:00`)!;
+}
+
 const dayFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: SITE_TIME_ZONE,
   weekday: "short",

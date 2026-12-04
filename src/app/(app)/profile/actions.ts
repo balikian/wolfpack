@@ -5,6 +5,7 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { PHONE_ERROR, parseProfile } from "@/lib/profile";
 import { PACK_NAME_TAKEN } from "@/lib/names";
+import { parseNotificationSettings } from "@/lib/notification-settings";
 
 export type ProfileState = { error: string | null; saved: boolean };
 
@@ -31,6 +32,34 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   }
   if (!data?.length) return { error: "Couldn't save your profile.", saved: false };
 
+  refresh();
+  return { error: null, saved: true };
+}
+
+export type EmailSettingsState = { error: string | null; saved: boolean };
+
+/** Saves which emails the signed-in person gets. Row-level security limits it to their own row. */
+export async function saveEmailSettings(_prev: EmailSettingsState, formData: FormData): Promise<EmailSettingsState> {
+  const me = await requireMember();
+  const settings = parseNotificationSettings(formData);
+
+  const supabase = await createClient();
+  // Update the row, or make it the first time. (An upsert would need the
+  // right to rewrite member_id, which nobody gets.)
+  const { data: updated, error: updateError } = await supabase
+    .from("notification_settings")
+    .update(settings)
+    .eq("member_id", me.id)
+    .select("member_id")
+    .returns<{ member_id: string }[]>();
+  let error = updateError;
+  if (!error && !updated?.length) {
+    ({ error } = await supabase.from("notification_settings").insert({ member_id: me.id, ...settings }));
+  }
+  if (error) {
+    console.error("saveEmailSettings failed", error);
+    return { error: "Couldn't save your email choices. Try again.", saved: false };
+  }
   refresh();
   return { error: null, saved: true };
 }
