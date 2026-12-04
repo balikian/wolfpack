@@ -20,6 +20,7 @@ import { ActionButton } from "@/components/action-button";
 import { MapView, type MapPoint } from "@/components/map-view";
 import { RsvpButtons } from "./rsvp-buttons";
 import { ChatRoom } from "@/components/chat/chat-room";
+import { MarkSeen } from "@/components/unread";
 import { loadChat, nameMap } from "@/lib/chat";
 import { deleteEvent } from "../actions";
 import { NavIcon } from "@/components/icons";
@@ -121,6 +122,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
+      <MarkSeen place="event" id={event.id} />
       <header className="flex flex-col gap-2" style={{ "--c": kind.color } as React.CSSProperties}>
         <span className="blaze">
           {kind.label} · {circle ? `${circle.emoji ?? "◯"} ${circle.name}` : "Whole pack"}

@@ -53,19 +53,20 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
 - [x] Email notifications: new events (each, or a Monday roundup), changes and cancellations for people going, day-before reminders, and per-member choices on Profile
 - [x] Push notifications on phones (iPhone home screen app, Android, desktop browsers): events like the emails, plus chat in your circles and events you're going to; Pack chat off by default; per-member choices and a test button on Profile
-- [ ] Unread dots: a marker on circles, events and chats with something new since you last looked
+- [x] Unread dots: a marker on circles, events and chats with something new since you last looked (new or edited events, others' chat messages, and answers on events you made; on the Events, Chat and More/Circles links too)
 - [ ] Carpools and bring lists
 - [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
 - [ ] Phone-friendly polish
 - [ ] Attendance check-in (open until 48 hours after an event ends)
 - [ ] Points and leaderboard, with circle events hidden from people outside the circle
 - [ ] Trip reports
-- [ ] Chat extras: unread markers, loading older messages, photos in chat
+- [ ] Chat extras: loading older messages, photos in chat (unread markers came with unread dots)
 
 ## Later (not in v1)
 
 - Google sign-in, limited to emails that were already invited
 - Private one-to-one messages
+- Maybe: replies to a specific chat message (a thread under it, or a quoted reply), with unread dots for replies to you. Not decided; chat is one stream per room for now.
 
 ## Open questions
 

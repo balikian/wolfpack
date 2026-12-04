@@ -11,6 +11,7 @@ import { ActionButton } from "@/components/action-button";
 import { CircleForm } from "../circle-form";
 import { AddMemberForm } from "./add-member-form";
 import { ChatRoom } from "@/components/chat/chat-room";
+import { MarkSeen } from "@/components/unread";
 import { loadChat, nameMap } from "@/lib/chat";
 import {
   addCircleMember,
@@ -258,6 +259,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       {myRow && (
         // Chat notifications open #chat.
         <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
+          <MarkSeen place="circle" id={circle.id} />
           <h2 className="label">Chat</h2>
           <ChatRoom
             target={{ room: "circle", circleId: circle.id }}

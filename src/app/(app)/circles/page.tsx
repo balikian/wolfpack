@@ -5,6 +5,7 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import type { Circle, CircleMembership, JoinRequest } from "@/lib/circles";
 import { CircleForm } from "./circle-form";
+import { UnreadDot } from "@/components/unread";
 import { createCircle } from "./actions";
 
 export const metadata: Metadata = { title: "Circles" };
@@ -149,6 +150,7 @@ function CircleList({
                       {extra && ` · ${extra}`}
                     </span>
                   </span>
+                  <UnreadDot place="circle" id={c.id} />
                   <span className="text-muted" aria-hidden>
                     ›
                   </span>

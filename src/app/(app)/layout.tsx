@@ -2,16 +2,21 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { TabBar, TabBarView, TopNav, TopNavView } from "@/components/app-nav";
+import { UnreadOnNavigate, UnreadProvider } from "@/components/unread";
 import { createClient } from "@/lib/supabase/server";
 
 // The frame around every signed-in page: the green top bar with the logo
 // (and, on desktop, the main links), and on phones a tab bar at the bottom.
 // Sign-in, invite and no-access pages sit outside this folder, so they get
-// none of it.
+// none of it. Unread dots are worked out in the browser (see unread.tsx), so
+// the bars and the page share one up-to-date copy.
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
+    <UnreadProvider>
+      <Suspense fallback={null}>
+        <UnreadOnNavigate />
+      </Suspense>
       <header className="sticky top-0 z-[1100] bg-forest bg-[image:var(--topo-bar)] text-on-forest">
         <div className="mx-auto flex min-h-[58px] w-full max-w-5xl items-center gap-4 px-4 py-2">
           <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 md:flex-none">
@@ -44,7 +49,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<TabBarView path="" />}>
         <TabBar />
       </Suspense>
-    </>
+    </UnreadProvider>
   );
 }
 

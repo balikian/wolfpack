@@ -1,0 +1,35 @@
+-- Real-looking data for the local test runner (supabase/tests/run.mjs).
+--
+-- The live database already has real members, circles, events and chat, so
+-- each test must ignore rows it didn't make. Loading this before the tests
+-- proves they do. Only the runner uses this file; never run it on Supabase.
+
+insert into auth.users (id, email, aud, role) values
+  ('11111111-1111-4111-8111-111111111111', 'real-1@example.invalid', 'authenticated', 'authenticated'),
+  ('22222222-2222-4222-8222-222222222222', 'real-2@example.invalid', 'authenticated', 'authenticated');
+insert into public.members (id, display_name, pack_name, role, status, phone) values
+  ('11111111-1111-4111-8111-111111111111', 'Real One', 'Air Wolf', 'admin', 'active', '(206) 555-0100'),
+  ('22222222-2222-4222-8222-222222222222', 'Real Two', 'Hotdog', 'member', 'active', null);
+insert into public.circles (id, name, kind) values
+  ('33333333-3333-4333-8333-333333333333', 'Real Open', 'open'),
+  ('44444444-4444-4444-8444-444444444444', 'Real Secret', 'secret');
+insert into public.circle_members (circle_id, member_id, is_manager) values
+  ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', true),
+  ('44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', true);
+insert into public.circle_join_requests (circle_id, member_id) values
+  ('33333333-3333-4333-8333-333333333333', '22222222-2222-4222-8222-222222222222');
+insert into public.events (id, circle_id, created_by, kind, title, starts_at) values
+  ('55555555-5555-4555-8555-555555555555', null, '11111111-1111-4111-8111-111111111111', 'hike', 'Real hike', now() + interval '3 days'),
+  ('66666666-6666-4666-8666-666666666666', '33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'party', 'Real party', now() - interval '3 days');
+insert into public.event_rsvps (event_id, member_id, status) values
+  ('55555555-5555-4555-8555-555555555555', '22222222-2222-4222-8222-222222222222', 'going');
+insert into public.chat_messages (room, circle_id, event_id, author_id, body) values
+  ('everyone', null, null, '11111111-1111-4111-8111-111111111111', 'Real hello'),
+  ('everyone', null, null, '22222222-2222-4222-8222-222222222222', 'Real reply'),
+  ('event', null, '55555555-5555-4555-8555-555555555555', '22222222-2222-4222-8222-222222222222', 'Real carpool?'),
+  ('circle', '33333333-3333-4333-8333-333333333333', null, '11111111-1111-4111-8111-111111111111', 'Real circle chat');
+update public.chat_messages set deleted_at = now() where body = 'Real reply';
+insert into public.spots (circle_id, created_by, kind, name, lat, lng) values
+  (null, '11111111-1111-4111-8111-111111111111', 'fishing', 'Real spot', 47.5, -123.7);
+insert into public.invites (email, token_hash, invited_by, expires_at) values
+  ('real-3@example.invalid', 'realhash', '11111111-1111-4111-8111-111111111111', now() + interval '7 days');

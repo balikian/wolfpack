@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EVENT_KINDS } from "@/lib/events";
+import { UnreadDot } from "@/components/unread";
 import { formatWhen, stubDate } from "@/lib/time";
 import type { EventCard } from "./data";
 
@@ -16,9 +17,10 @@ export function EventList({ events, now }: { events: EventCard[]; now: Date }) {
           <li key={e.id}>
             <Link
               href={`/events/${e.id}`}
-              className="grid grid-cols-[66px_1fr] rounded-lg border border-line bg-card"
+              className="relative grid grid-cols-[66px_1fr] rounded-lg border border-line bg-card"
               style={{ "--c": kind.color } as React.CSSProperties}
             >
+              <UnreadDot place="event" id={e.id} className="absolute -top-1 -right-1 size-3 ring-2 ring-card" />
               <span className="flex flex-col items-center justify-center gap-0.5 rounded-l-[7px] bg-[var(--c)] py-2.5 leading-none text-on-c">
                 <small className="text-[11px] font-bold tracking-[0.12em] uppercase opacity-90">{date.weekday}</small>
                 <b className="display text-[34px] font-black">{date.day}</b>

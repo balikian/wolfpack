@@ -5,6 +5,7 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { loadChat, nameMap } from "@/lib/chat";
 import { ChatRoom } from "@/components/chat/chat-room";
+import { MarkSeen } from "@/components/unread";
 
 export const metadata: Metadata = { title: "Pack chat" };
 
@@ -36,16 +37,19 @@ async function EveryoneRoom() {
       .returns<{ id: string; display_name: string; pack_name: string | null }[]>(),
   ]);
   return (
-    <ChatRoom
-      target={{ room: "everyone" }}
-      initial={messages}
-      more={more}
-      names={nameMap(members ?? [])}
-      meId={me.id}
-      isAdmin={me.role === "admin"}
-      nowIso={new Date().toISOString()}
-      emptyText="No messages yet. Say hi."
-      tall
-    />
+    <>
+      <MarkSeen place="everyone" />
+      <ChatRoom
+        target={{ room: "everyone" }}
+        initial={messages}
+        more={more}
+        names={nameMap(members ?? [])}
+        meId={me.id}
+        isAdmin={me.role === "admin"}
+        nowIso={new Date().toISOString()}
+        emptyText="No messages yet. Say hi."
+        tall
+      />
+    </>
   );
 }

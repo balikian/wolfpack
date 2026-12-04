@@ -12,21 +12,32 @@ import {
   PeopleIcon,
   UserIcon,
 } from "./icons";
+import { NewDot, useHasUnread } from "./unread";
 
-type Item = { href: string; label: string; Icon: (p: { className?: string }) => React.ReactNode };
+type Item = {
+  href: string;
+  label: string;
+  Icon: (p: { className?: string }) => React.ReactNode;
+  /** Which unread places light this link's dot. */
+  unread?: (key: string) => boolean;
+};
+
+const anyEvent = (k: string) => k.startsWith("event:");
+const anyCircle = (k: string) => k.startsWith("circle:");
 
 // Phones: five tabs along the bottom; circles, members and profile sit
 // under More. Desktop: everything along the top bar.
 const TABS: Item[] = [
   { href: "/", label: "Basecamp", Icon: HomeIcon },
-  { href: "/events", label: "Events", Icon: CalendarIcon },
+  { href: "/events", label: "Events", Icon: CalendarIcon, unread: anyEvent },
   { href: "/spots", label: "Spots", Icon: MapIcon },
-  { href: "/chat", label: "Chat", Icon: ChatIcon },
-  { href: "/more", label: "More", Icon: MoreIcon },
+  { href: "/chat", label: "Chat", Icon: ChatIcon, unread: (k) => k === "everyone" },
+  // Circle chats live on the circle pages, which phones reach through More.
+  { href: "/more", label: "More", Icon: MoreIcon, unread: anyCircle },
 ];
 const TOP: Item[] = [
   ...TABS.slice(0, 4),
-  { href: "/circles", label: "Circles", Icon: CircleIcon },
+  { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/members", label: "Members", Icon: PeopleIcon },
   { href: "/profile", label: "Profile", Icon: UserIcon },
 ];
@@ -47,7 +58,7 @@ export function TopNav() {
 export function TopNavView({ path }: { path: string }) {
   return (
     <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-      {TOP.map(({ href, label }) => {
+      {TOP.map(({ href, label, unread }) => {
         const active = isActive(href, path);
         return (
           <Link
@@ -59,6 +70,7 @@ export function TopNavView({ path }: { path: string }) {
             }`}
           >
             {label}
+            {unread && <LinkDot match={unread} className="absolute top-1.5 right-1 size-2" />}
             {active && <span aria-hidden className="absolute inset-x-3 -bottom-0.5 h-1 rounded-t-sm bg-blaze" />}
           </Link>
         );
@@ -79,7 +91,7 @@ export function TabBarView({ path }: { path: string }) {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-[1100] grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {TABS.map(({ href, label, Icon }) => {
+      {TABS.map(({ href, label, Icon, unread }) => {
         const active = isActive(href, path);
         return (
           <Link
@@ -92,10 +104,16 @@ export function TabBarView({ path }: { path: string }) {
           >
             {active && <span aria-hidden className="absolute inset-x-[32%] top-0 h-1 rounded-b-sm bg-blaze" />}
             <Icon />
+            {unread && <LinkDot match={unread} className="absolute top-2 left-1/2 ml-2 ring-2 ring-card" />}
             {label}
           </Link>
         );
       })}
     </nav>
   );
+}
+
+/** The unread dot on a nav link. */
+function LinkDot({ match, className }: { match: (key: string) => boolean; className: string }) {
+  return useHasUnread(match) ? <NewDot className={className} /> : null;
 }

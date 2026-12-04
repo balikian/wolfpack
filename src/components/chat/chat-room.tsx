@@ -13,6 +13,7 @@ import {
 } from "@/lib/chat-types";
 import { formatDay, formatTime } from "@/lib/time";
 import { deleteChatMessage, sendChatMessage } from "@/app/(app)/chat/actions";
+import { useUnread } from "@/components/unread";
 
 // Messages from the same person within this long share one name line.
 const GROUP_MS = 5 * 60 * 1000;
@@ -53,6 +54,16 @@ export function ChatRoom({
   const forceScroll = useRef(true);
   const now = new Date(nowIso);
   const filter = realtimeFilter(target);
+  const { markSeen } = useUnread();
+
+  // A message that arrives while the room is on screen has been seen, so it
+  // mustn't leave an unread dot behind.
+  const seeArrival = useEffectEvent((m: ChatMessage) => {
+    if (m.author_id === meId || document.visibilityState !== "visible") return;
+    if (target.room === "everyone") void markSeen("everyone");
+    else if (target.room === "circle") void markSeen("circle", target.circleId);
+    else void markSeen("event", target.eventId);
+  });
 
   // Fetch the latest messages again, to catch anything missed while the
   // connection was down (phones drop it when the screen is off).
@@ -79,6 +90,7 @@ export function ChatRoom({
           if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
             setMessages((current) => mergeMessages(current, [payload.new as ChatMessage]));
           }
+          if (payload.eventType === "INSERT") seeArrival(payload.new as ChatMessage);
         },
       )
       .subscribe((status) => {
