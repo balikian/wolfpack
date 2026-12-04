@@ -16,7 +16,7 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
         to this address; there&apos;s no password.
       </p>
       <label htmlFor="name" className="text-sm font-semibold uppercase tracking-wide">
-        Your name
+        Your real name
       </label>
       <input
         id="name"
@@ -24,9 +24,10 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
         required
         maxLength={60}
         autoComplete="name"
-        placeholder="What the pack calls you"
+        placeholder="First and last name"
         className="min-h-11 rounded-md border border-on-forest/50 bg-transparent px-3 text-base"
       />
+      <p className="text-sm opacity-80">You can pick a pack name once you&apos;re in.</p>
       {state.error && (
         <p className="text-sm text-[#ffb38a]" role="alert">
           {state.error}

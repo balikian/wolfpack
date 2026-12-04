@@ -43,6 +43,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Place search on the map, trailheads and meetup spots used before as shortcuts, and a WTA link for hikes
 - [x] Spots: shared with a circle by default, exact coordinates sent only to people who can see them (map of all your spots, directions, notes; the person who added a spot or an admin edits it)
 - [x] Topo and satellite map layers (USGS, public domain, US only; sharp to zoom 16)
+- [x] Pack names and real names ("Scott Balikian (Air Wolf)"), and an AI pack name generator from a few questions about you outdoors
 - [x] The design from the phone mockup: final logo, fonts, topo background, ticket-stub events, trail-sign meetups, RSVP switch, field-notebook spots with "when it's good" months; tab bar on phones, top bar on desktop; Trailhead, Campfire and Alpine looks
 - [x] Offline spots: the new-spot page opens with no signal, saves on the phone and uploads later (each spot has a key so it's never saved twice); map areas you've viewed show offline
 - [x] Chat: Everyone room, one room per circle, one per event (Supabase Realtime); authors and admins can delete messages

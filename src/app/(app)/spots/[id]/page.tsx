@@ -15,6 +15,7 @@ import { MapView } from "@/components/map-view";
 import { ActionButton } from "@/components/action-button";
 import { deleteSpot } from "../actions";
 import { audienceLabel, circlesById } from "../data";
+import { fullName, greetingName } from "@/lib/names";
 
 export const metadata: Metadata = { title: "Spot" };
 
@@ -48,7 +49,11 @@ async function SpotContent({ params }: { params: Promise<{ id: string }> }) {
   const [circles, { data: author }] = await Promise.all([
     circlesById([spot.circle_id]),
     spot.created_by
-      ? supabase.from("members").select("display_name").eq("id", spot.created_by).maybeSingle<{ display_name: string }>()
+      ? supabase
+          .from("members")
+          .select("display_name, pack_name")
+          .eq("id", spot.created_by)
+          .maybeSingle<{ display_name: string; pack_name: string | null }>()
       : Promise.resolve({ data: null }),
   ]);
   const circle = spot.circle_id ? circles.get(spot.circle_id) : null;
@@ -56,8 +61,8 @@ async function SpotContent({ params }: { params: Promise<{ id: string }> }) {
   const canEdit = spot.created_by === me.id || me.role === "admin";
   const coords = `${spot.lat.toFixed(5)}, ${spot.lng.toFixed(5)}`;
 
-  const addedBy = spot.created_by === me.id ? "you" : (author?.display_name ?? "a former member");
-  const notesBy = spot.created_by === me.id ? "Your" : author ? `${author.display_name.split(" ")[0]}'s` : "The";
+  const addedBy = spot.created_by === me.id ? "you" : (author ? fullName(author) : "a former member");
+  const notesBy = spot.created_by === me.id ? "Your" : author ? `${greetingName(author)}'s` : "The";
   const months = new Set(spot.good_months ?? []);
   const season = describeMonths(spot.good_months ?? []);
 

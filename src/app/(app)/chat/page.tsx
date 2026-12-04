@@ -30,7 +30,10 @@ async function EveryoneRoom() {
   const supabase = await createClient();
   const [{ messages, more }, { data: members }] = await Promise.all([
     loadChat({ room: "everyone" }),
-    supabase.from("members").select("id, display_name").returns<{ id: string; display_name: string }[]>(),
+    supabase
+      .from("members")
+      .select("id, display_name, pack_name")
+      .returns<{ id: string; display_name: string; pack_name: string | null }[]>(),
   ]);
   return (
     <ChatRoom

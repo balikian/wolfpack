@@ -23,10 +23,11 @@ import { ChatRoom } from "@/components/chat/chat-room";
 import { loadChat, nameMap } from "@/lib/chat";
 import { deleteEvent } from "../actions";
 import { NavIcon } from "@/components/icons";
+import { fullName } from "@/lib/names";
 
 export const metadata: Metadata = { title: "Event" };
 
-type MemberName = { id: string; display_name: string; status: string };
+type MemberName = { id: string; display_name: string; pack_name: string | null; status: string };
 
 export default function EventPage({ params }: PageProps<"/events/[id]">) {
   return (
@@ -66,7 +67,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
       .select("event_id, member_id, status")
       .eq("event_id", id)
       .returns<Rsvp[]>(),
-    supabase.from("members").select("id, display_name, status").returns<MemberName[]>(),
+    supabase.from("members").select("id, display_name, pack_name, status").returns<MemberName[]>(),
     event.circle_id
       ? supabase
           .from("circles")
@@ -77,7 +78,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     loadChat({ room: "event", eventId: id }),
   ]);
 
-  const nameOf = new Map((members ?? []).map((m) => [m.id, m.display_name]));
+  const nameOf = new Map((members ?? []).map((m) => [m.id, fullName(m)]));
   const activeIds = new Set(
     (members ?? []).filter((m) => m.status === "active").map((m) => m.id),
   );

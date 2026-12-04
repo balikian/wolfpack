@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { findAccountByEmail } from "@/lib/accounts";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { newInviteToken, normalizeEmail, siteOrigin } from "@/lib/invites";
+import { fullName } from "@/lib/names";
 
 export type InviteState =
   | { status: "idle" }
@@ -62,7 +63,7 @@ export async function createInvite(
   }
 
   const link = `${await siteOrigin()}/invite/${token}`;
-  const emailed = await sendEmail(inviteEmail(email, me.display_name, link));
+  const emailed = await sendEmail(inviteEmail(email, fullName(me), link));
 
   refresh();
   return { status: "created", email, link, emailed };

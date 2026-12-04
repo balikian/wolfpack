@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { CHAT_COLUMNS, CHAT_PAGE, type ChatMessage, type ChatTarget } from "@/lib/chat-types";
+import { fullName, type Named } from "@/lib/names";
 
 /**
  * The most recent messages in a room, oldest first. Row-level security
@@ -24,6 +25,6 @@ export async function loadChat(target: ChatTarget): Promise<{ messages: ChatMess
 }
 
 /** Display names by member id, for labelling messages. */
-export function nameMap(members: { id: string; display_name: string }[]): Record<string, string> {
-  return Object.fromEntries(members.map((m) => [m.id, m.display_name]));
+export function nameMap(members: ({ id: string } & Named)[]): Record<string, string> {
+  return Object.fromEntries(members.map((m) => [m.id, fullName(m)]));
 }

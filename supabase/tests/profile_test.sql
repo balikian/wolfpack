@@ -1,4 +1,4 @@
--- Profile tests. Run after the member_phone_us migration.
+-- Profile tests. Run after the member_pack_names migration.
 --
 -- Paste the whole file into the Supabase SQL editor and run it. It creates
 -- test people inside one transaction, checks the rules, then rolls
@@ -7,7 +7,8 @@
 --   * Every check passed: the editor shows one row, "All profile tests passed".
 --   * A check failed: it stops with an error that starts with "FAIL:".
 --
--- Test people: B and C are members; D is deactivated.
+-- Test people: B and C are members; D is deactivated. Test pack names start
+-- with "Test Pack" so they can't clash with real ones.
 
 begin;
 
@@ -96,6 +97,34 @@ begin
 
   update public.members set phone = '(206) 555-0123'
     where id = '00000000-0000-4000-8000-00000000000b';
+
+  -- Pack names: B picks one, can clear it and pick again; it must be tidy.
+  update public.members set pack_name = 'Test Pack Air Wolf' where id = '00000000-0000-4000-8000-00000000000b';
+  update public.members set pack_name = null where id = '00000000-0000-4000-8000-00000000000b';
+  update public.members set pack_name = 'Test Pack Air Wolf' where id = '00000000-0000-4000-8000-00000000000b';
+  begin
+    update public.members set pack_name = '   ' where id = '00000000-0000-4000-8000-00000000000b';
+    raise exception 'FAIL: a blank pack name was saved';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.members set pack_name = '' where id = '00000000-0000-4000-8000-00000000000b';
+    raise exception 'FAIL: an empty pack name was saved';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.members set pack_name = ' Test Pack Padded ' where id = '00000000-0000-4000-8000-00000000000b';
+    raise exception 'FAIL: a pack name with spaces at the ends was saved';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.members set pack_name = 'Test Pack ' || repeat('a', 31) where id = '00000000-0000-4000-8000-00000000000b';
+    raise exception 'FAIL: a 41-character pack name was saved';
+  exception when check_violation then null;
+  end;
+  with u as (update public.members set pack_name = 'Test Pack Hacked'
+    where id = '00000000-0000-4000-8000-00000000000c' returning id) select count(*) into n from u;
+  assert n = 0, 'FAIL: B changed C''s pack name';
 end $$;
 
 -- C: sees B's phone, since it's shared with the pack.
@@ -105,6 +134,16 @@ do $$
 begin
   assert (select phone from public.members where id = '00000000-0000-4000-8000-00000000000b')
     = '(206) 555-0123', 'FAIL: C could not see B''s phone';
+  assert (select pack_name from public.members where id = '00000000-0000-4000-8000-00000000000b')
+    = 'Test Pack Air Wolf', 'FAIL: C could not see B''s pack name';
+
+  -- B's pack name is taken, whatever the capitals.
+  begin
+    update public.members set pack_name = 'test pack AIR WOLF' where id = '00000000-0000-4000-8000-00000000000c';
+    raise exception 'FAIL: C took B''s pack name';
+  exception when unique_violation then null;
+  end;
+  update public.members set pack_name = 'Test Pack Fire Wolf' where id = '00000000-0000-4000-8000-00000000000c';
 end $$;
 
 -- D: deactivated people can't edit their profile or read anyone's.
@@ -116,6 +155,10 @@ begin
   with u as (update public.members set display_name = 'Back again', phone = '(206) 555-0144'
     where id = '00000000-0000-4000-8000-00000000000d' returning id) select count(*) into n from u;
   assert n = 0, 'FAIL: a deactivated person edited their profile';
+
+  with u as (update public.members set pack_name = 'Test Pack Ghost'
+    where id = '00000000-0000-4000-8000-00000000000d' returning id) select count(*) into n from u;
+  assert n = 0, 'FAIL: a deactivated person set a pack name';
 
   select count(*) into n from public.members where phone is not null;
   assert n = 0, 'FAIL: a deactivated person could read phone numbers';
@@ -131,6 +174,10 @@ begin
     = 'Test D', 'FAIL: D''s name was changed';
   assert (select role from public.members where id = '00000000-0000-4000-8000-00000000000b')
     = 'member', 'FAIL: B''s role was changed';
+  assert (select pack_name from public.members where id = '00000000-0000-4000-8000-00000000000c')
+    = 'Test Pack Fire Wolf', 'FAIL: C could not pick a pack name';
+  assert (select pack_name from public.members where id = '00000000-0000-4000-8000-00000000000d') is null,
+    'FAIL: D''s pack name was set';
 end $$;
 
 select 'All profile tests passed' as result;

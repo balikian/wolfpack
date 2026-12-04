@@ -61,7 +61,7 @@ async function ProfileContent() {
       <section className="flex flex-col gap-3">
         <h2 className={heading}>About you</h2>
         <div className="rounded-md border border-line bg-card p-3">
-          <ProfileForm name={me.display_name} phone={profile?.phone ?? null} />
+          <ProfileForm name={me.display_name} packName={me.pack_name} phone={profile?.phone ?? null} />
         </div>
       </section>
 

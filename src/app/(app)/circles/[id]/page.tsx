@@ -24,6 +24,7 @@ import {
   setCircleManager,
   updateCircle,
 } from "../actions";
+import { fullName } from "@/lib/names";
 
 export const metadata: Metadata = { title: "Circle" };
 
@@ -66,7 +67,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       .returns<CircleMembership[]>(),
     supabase
       .from("members")
-      .select("id, display_name, role, status")
+      .select("id, display_name, pack_name, role, status")
       .order("display_name")
       .returns<Member[]>(),
     // Empty unless this person is in the circle (row-level security).
@@ -105,7 +106,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       })
     : [];
   const approvers =
-    managers.length > 0 ? `${listNames(managers.map((m) => m.display_name))} or an admin` : "an admin";
+    managers.length > 0 ? `${listNames(managers.map((m) => fullName(m)))} or an admin` : "an admin";
 
   return (
     <>
@@ -163,7 +164,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
             {asking.map((r) => (
               <li key={r.member_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate font-semibold">{r.person.display_name}</span>
+                  <span className="truncate font-semibold">{fullName(r.person)}</span>
                   <span className="text-xs text-muted">Asked {formatDay(r.created_at, now)}</span>
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
@@ -177,7 +178,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
                     label="Decline"
                     pendingLabel="Declining…"
                     variant="danger"
-                    confirmText={`Decline ${r.person.display_name}'s request to join ${circle.name}? They can ask again later.`}
+                    confirmText={`Decline ${fullName(r.person)}'s request to join ${circle.name}? They can ask again later.`}
                   />
                 </div>
               </li>
@@ -207,7 +208,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
                     <span
                       className={`truncate font-semibold ${m.status === "deactivated" ? "text-muted line-through" : ""}`}
                     >
-                      {m.display_name}
+                      {fullName(m)}
                       {isMe && <span className="font-normal text-muted"> (you)</span>}
                     </span>
                     <span className="text-xs text-muted">
@@ -227,8 +228,8 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
                             m.isManager
                               ? isMe
                                 ? `Stop managing ${circle.name}?`
-                                : `Remove ${m.display_name} as a manager of ${circle.name}?`
-                              : `Make ${m.display_name} a manager of ${circle.name}? Managers can add and remove people and choose other managers.`
+                                : `Remove ${fullName(m)} as a manager of ${circle.name}?`
+                              : `Make ${fullName(m)} a manager of ${circle.name}? Managers can add and remove people and choose other managers.`
                           }
                         />
                       )}
@@ -238,7 +239,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
                           label="Remove"
                           pendingLabel="Removing…"
                           variant="danger"
-                          confirmText={`Remove ${m.display_name} from ${circle.name}? They'll lose access to what's shared in it right away.`}
+                          confirmText={`Remove ${fullName(m)} from ${circle.name}? They'll lose access to what's shared in it right away.`}
                         />
                       )}
                     </div>
@@ -276,7 +277,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="label">Add someone</h2>
           <AddMemberForm
             action={addCircleMember.bind(null, circle.id)}
-            people={notInCircle.map(({ id, display_name }) => ({ id, display_name }))}
+            people={notInCircle.map((m) => ({ id: m.id, display_name: fullName(m) }))}
           />
         </section>
       )}

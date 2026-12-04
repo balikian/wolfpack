@@ -4,10 +4,11 @@ import { refresh } from "next/cache";
 import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { PHONE_ERROR, parseProfile } from "@/lib/profile";
+import { PACK_NAME_TAKEN } from "@/lib/names";
 
 export type ProfileState = { error: string | null; saved: boolean };
 
-/** Saves the signed-in person's name and phone. Row-level security limits it to their own row. */
+/** Saves the signed-in person's names and phone. Row-level security limits it to their own row. */
 export async function updateProfile(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
   const me = await requireMember();
   const fields = parseProfile(formData);
@@ -16,11 +17,12 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("members")
-    .update({ display_name: fields.display_name, phone: fields.phone })
+    .update({ display_name: fields.display_name, pack_name: fields.pack_name, phone: fields.phone })
     .eq("id", me.id)
     .select("id")
     .returns<{ id: string }[]>();
   if (error) {
+    if (error.code === "23505") return { error: PACK_NAME_TAKEN, saved: false };
     if (error.code === "23514") {
       return { error: PHONE_ERROR, saved: false };
     }

@@ -1,13 +1,15 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import Link from "next/link";
 import { NAME_MAX } from "@/lib/profile";
+import { PACK_NAME_MAX } from "@/lib/names";
 import { updateProfile, type ProfileState } from "./actions";
 
 const input = "min-h-11 rounded-md border border-line bg-card px-3 text-base font-normal";
 const initial: ProfileState = { error: null, saved: false };
 
-export function ProfileForm({ name, phone }: { name: string; phone: string | null }) {
+export function ProfileForm({ name, packName, phone }: { name: string; packName: string | null; phone: string | null }) {
   const [state, action, pending] = useActionState(updateProfile, initial);
   // Hide "Saved" once something is typed again.
   const [dirty, setDirty] = useState(false);
@@ -25,7 +27,7 @@ export function ProfileForm({ name, phone }: { name: string; phone: string | nul
       className="flex flex-col gap-3"
     >
       <label className="flex flex-col gap-1 text-sm font-semibold">
-        Name
+        Real name
         <input
           name="display_name"
           required
@@ -34,7 +36,25 @@ export function ProfileForm({ name, phone }: { name: string; phone: string | nul
           autoComplete="name"
           className={input}
         />
-        <span className="font-normal text-muted">What the pack sees on events, RSVPs and chat.</span>
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        Pack name (optional)
+        <input
+          name="pack_name"
+          maxLength={PACK_NAME_MAX}
+          defaultValue={packName ?? ""}
+          autoComplete="off"
+          placeholder="Air Wolf"
+          className={input}
+        />
+        <span className="font-normal text-muted">
+          The pack sees you as &ldquo;{name || "Your Name"} (Pack Name)&rdquo;. No ideas?{" "}
+          <Link href="/profile/pack-name" className="font-semibold underline">
+            Get one from the name generator
+          </Link>
+          .
+        </span>
       </label>
 
       <label className="flex flex-col gap-1 text-sm font-semibold">

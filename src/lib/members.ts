@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 export type Member = {
   id: string;
   display_name: string;
+  pack_name: string | null;
   role: "admin" | "member";
   status: "active" | "deactivated";
 };
@@ -24,7 +25,7 @@ export const getCurrentMember = cache(
 
     const { data: member } = await supabase
       .from("members")
-      .select("id, display_name, role, status")
+      .select("id, display_name, pack_name, role, status")
       .eq("id", userId)
       .maybeSingle<Member>();
 

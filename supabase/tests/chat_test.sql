@@ -20,6 +20,9 @@
 --   m2  Test Mushroom Crew's room, by B
 --   m3  e2's room (secret circle event), by B
 --   m4  e1's room, by C
+--
+-- Real messages may exist too, so counts look only at the test's messages
+-- (the ones B and C wrote). E and D must see nothing at all.
 
 begin;
 
@@ -135,7 +138,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  assert (select count(*) from public.chat_messages) = 2,
+  assert (select count(*) from public.chat_messages where author_id in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000c')) = 2,
     'FAIL: C should see exactly the Everyone message and the Everyone event''s message';
   assert not exists (select 1 from public.chat_messages where id = '00000000-0000-4000-8000-0000000000a2'),
     'FAIL: C can read a secret circle''s room';
@@ -226,7 +229,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 
 do $$
 begin
-  assert (select count(*) from public.chat_messages) = 6, 'FAIL: B should see all six messages';
+  assert (select count(*) from public.chat_messages where author_id in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000c')) = 6, 'FAIL: B should see all six messages';
   insert into public.chat_messages (room, circle_id, author_id, body)
     values ('circle', '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000000b', 'Test circle post');
   insert into public.chat_messages (room, event_id, author_id, body)
@@ -288,6 +291,39 @@ begin
   delete from public.circles where id = '00000000-0000-4000-8000-0000000000c1';
   assert not exists (select 1 from public.chat_messages where id = '00000000-0000-4000-8000-0000000000a2'),
     'FAIL: deleting a circle did not delete its chat';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Deleting a member's account keeps their messages, with no author, whether
+-- or not they were deleted. C wrote m4 (deleted above) and m5 (live).
+-- ---------------------------------------------------------------------------
+insert into public.chat_messages (id, room, author_id, body) values
+  ('00000000-0000-4000-8000-0000000000a5', 'everyone', '00000000-0000-4000-8000-00000000000c', 'Test live message');
+
+-- Nobody blanks an author by hand, not even their own.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000c","role":"authenticated"}', true);
+do $$
+begin
+  begin
+    update public.chat_messages set author_id = null where id = '00000000-0000-4000-8000-0000000000a5';
+    raise exception 'FAIL: C blanked a message''s author';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+do $$
+begin
+  delete from auth.users where id = '00000000-0000-4000-8000-00000000000c';
+  assert (select author_id from public.chat_messages where id = '00000000-0000-4000-8000-0000000000a5') is null,
+    'FAIL: a deleted member''s live message still names them';
+  assert (select body from public.chat_messages where id = '00000000-0000-4000-8000-0000000000a5') = 'Test live message',
+    'FAIL: a deleted member''s live message lost its text';
+  assert (select author_id from public.chat_messages where id = '00000000-0000-4000-8000-0000000000a4') is null,
+    'FAIL: a deleted member''s deleted message still names them';
+  assert (select deleted_at from public.chat_messages where id = '00000000-0000-4000-8000-0000000000a4') is not null,
+    'FAIL: a deleted message came back when its author was deleted';
 end $$;
 
 select 'All chat tests passed' as result;

@@ -18,6 +18,10 @@
 --   e1  Everyone
 --   e2  Test Mushroom Crew (secret)
 --   e3  Test Party Planners (open circle: only its members see its events)
+--
+-- Real events and RSVPs may exist too, so counts look only at the test's:
+-- events B and C created, and RSVPs from the test people. E and D must see
+-- nothing at all.
 
 begin;
 
@@ -105,12 +109,12 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  assert (select count(*) from public.events) = 1, 'FAIL: C should see exactly the Everyone event';
+  assert (select count(*) from public.events where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000c')) = 1, 'FAIL: C should see exactly the Everyone event';
   assert exists (select 1 from public.events where id = '00000000-0000-4000-8000-0000000000e1'),
     'FAIL: C cannot see the Everyone event';
   assert not exists (select 1 from public.events where id = '00000000-0000-4000-8000-0000000000e3'),
     'FAIL: C can see an open circle''s event without being in the circle';
-  assert (select count(*) from public.event_rsvps) = 1,
+  assert (select count(*) from public.event_rsvps where member_id::text like '00000000-0000-4000-8000-00000000000_') = 1,
     'FAIL: C should see only the Everyone event''s RSVPs';
 
   -- Creating: Everyone is fine, as themselves only, and not into a circle they're not in.
@@ -193,7 +197,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare n int;
 begin
-  assert (select count(*) from public.events) = 2, 'FAIL: A should see only the two Everyone events';
+  assert (select count(*) from public.events where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000c')) = 2, 'FAIL: A should see only the two Everyone events';
   assert not exists (select 1 from public.events where id = '00000000-0000-4000-8000-0000000000e2'),
     'FAIL: admin A can see a secret circle''s event without being in it';
   assert not exists (select 1 from public.event_rsvps where event_id = '00000000-0000-4000-8000-0000000000e2'),
@@ -227,7 +231,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 
 do $$
 begin
-  assert (select count(*) from public.events) = 3, 'FAIL: B should see all three events';
+  assert (select count(*) from public.events where created_by in ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000c')) = 3, 'FAIL: B should see all three events';
   assert (select count(*) from public.event_rsvps where event_id = '00000000-0000-4000-8000-0000000000e2') = 1,
     'FAIL: B cannot see the secret event''s RSVPs';
 

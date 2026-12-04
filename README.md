@@ -22,7 +22,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-To test as different people without waiting for emails, set `DEV_ACCOUNT_SWITCHER=on` in `.env.local` (it also needs `SUPABASE_SECRET_KEY`). Then the home and sign-in pages link to `/dev/switch`, which signs you in as any member with one click. It works only under `npm run dev`; production builds, including Vercel's, turn it off.
+To test as different people without waiting for emails, set `DEV_ACCOUNT_SWITCHER=on` in `.env.local` (it also needs `SUPABASE_SECRET_KEY`). Then More and the sign-in page link to `/dev/switch`, which signs you in as any member with one click. It works only under `npm run dev`; production builds, including Vercel's, turn it off.
 
 ## Supabase settings
 
@@ -54,6 +54,7 @@ How access works: a sign-in account alone grants nothing. A person needs an acti
 | `SUPABASE_SECRET_KEY` | Supabase secret key, server only. In Vercel set it as type Secret; never prefix it with `NEXT_PUBLIC_` |
 | `DEV_ACCOUNT_SWITCHER` | Local only. `on` enables the account switcher at `/dev/switch` under `npm run dev`. Never set it in Vercel |
 | `RESEND_API_KEY` | Resend key for invite emails, server only, sending access to `mail.wolfpackindustries.club`. In Vercel set it as type Secret |
+| `ANTHROPIC_API_KEY` | Anthropic API key for the pack name generator, server only. Use a key just for this site (so its usage and spending limit are separate). In Vercel set it as type Secret. Without it the generator says it isn't set up |
 
 Keep `.env.local` out of git. The Supabase secret (service-role) key never goes in this repo; set it only in Vercel's environment variables when a feature needs it.
 
@@ -70,7 +71,9 @@ Keep `.env.local` out of git. The Supabase secret (service-role) key never goes 
 - `src/app/globals.css`, `src/lib/look.ts`, `src/components/theme.tsx`: the look from the phone mockup (fonts, colors, topo background, trail blazes, trail signs, stamps, notebook paper) and the three looks: Trailhead, Campfire and Alpine. The page follows the phone (Trailhead when light, Campfire when dark) unless someone picks one on their profile page; the choice is saved in that browser
 - `src/components/badge-screen.tsx`: the full logo badge on the sign-in, invite and no-access pages
 - `src/app/(app)/members/`: member directory (with call and text links), invites and admin tools
-- `src/app/(app)/profile/`, `src/lib/profile.ts`: your profile: edit your name and phone, see your account, circles and RSVPs
+- `src/app/(app)/profile/`, `src/lib/profile.ts`: your profile: edit your real name, pack name and phone, see your account, circles and RSVPs
+- `src/lib/names.ts`: names show as "Real Name (Pack Name)"; the home greeting uses the pack name
+- `src/app/(app)/profile/pack-name/`, `src/lib/pack-name-generator.ts`: the pack name generator. A few questions about you outdoors go to Claude (Opus 5.5, through the Anthropic API) for five name ideas; the answers aren't saved. If the model declines, the API retries on a fallback model
 - `src/app/(app)/circles/`: circles list, circle pages, adding, removing and managing people, and asking to join open circles (managers and admins approve)
 - `src/app/(app)/events/`: events and hikes: list, new, edit, event page with RSVPs and map
 - `src/app/(app)/spots/`, `src/lib/spots.ts`: spots (fishing holes, mushroom patches and the like): map and list, new, edit, spot page with directions, notes and the months it's good. Shared with a circle by default; row-level security keeps a spot, coordinates included, from anyone outside its audience

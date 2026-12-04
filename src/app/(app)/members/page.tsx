@@ -7,6 +7,7 @@ import { ActionButton } from "@/components/action-button";
 import { normalizePhone, phoneTarget } from "@/lib/profile";
 import { InviteForm } from "./invite-form";
 import { revokeInvite, setMemberRole, setMemberStatus } from "./actions";
+import { fullName } from "@/lib/names";
 
 export const metadata: Metadata = { title: "Members" };
 
@@ -37,7 +38,7 @@ async function MembersContent() {
 
   const { data: members } = await supabase
     .from("members")
-    .select("id, display_name, role, status, phone")
+    .select("id, display_name, pack_name, role, status, phone")
     .order("display_name")
     .returns<(Member & { phone: string | null })[]>();
 
@@ -104,7 +105,7 @@ async function MembersContent() {
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="flex min-w-0 flex-col">
                 <span className={`truncate font-semibold ${m.status === "deactivated" ? "text-muted line-through" : ""}`}>
-                  {m.display_name}
+                  {fullName(m)}
                   {m.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                 </span>
                 <span className="text-xs text-muted">
@@ -136,13 +137,13 @@ async function MembersContent() {
                       <ActionButton
                         action={setMemberRole.bind(null, m.id, "member")}
                         label="Remove admin"
-                        confirmText={`Remove admin rights from ${m.display_name}?`}
+                        confirmText={`Remove admin rights from ${fullName(m)}?`}
                       />
                     ) : (
                       <ActionButton
                         action={setMemberRole.bind(null, m.id, "admin")}
                         label="Make admin"
-                        confirmText={`Make ${m.display_name} an admin? Admins can invite and remove people.`}
+                        confirmText={`Make ${fullName(m)} an admin? Admins can invite and remove people.`}
                       />
                     ))}
                   {m.status === "active" ? (
@@ -150,7 +151,7 @@ async function MembersContent() {
                       action={setMemberStatus.bind(null, m.id, "deactivated")}
                       label="Deactivate"
                       variant="danger"
-                      confirmText={`Deactivate ${m.display_name}? They'll lose access right away and can't sign in.`}
+                      confirmText={`Deactivate ${fullName(m)}? They'll lose access right away and can't sign in.`}
                     />
                   ) : (
                     <ActionButton

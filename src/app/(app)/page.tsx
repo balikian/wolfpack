@@ -9,6 +9,7 @@ import { SITE_TIME_ZONE } from "@/lib/time";
 import { loadUpcoming } from "./events/data";
 import { createClient } from "@/lib/supabase/server";
 import type { JoinRequest } from "@/lib/circles";
+import { fullName, greetingName } from "@/lib/names";
 
 /**
  * Requests to join the circles this person manages (every circle, for
@@ -28,17 +29,17 @@ async function loadJoinRequests(meId: string) {
   const [{ data: people }, { data: circles }] = await Promise.all([
     supabase
       .from("members")
-      .select("id, display_name")
+      .select("id, display_name, pack_name")
       .in("id", [...new Set(requests.map((r) => r.member_id))])
       .eq("status", "active")
-      .returns<{ id: string; display_name: string }[]>(),
+      .returns<{ id: string; display_name: string; pack_name: string | null }[]>(),
     supabase
       .from("circles")
       .select("id, name")
       .in("id", [...new Set(requests.map((r) => r.circle_id))])
       .returns<{ id: string; name: string }[]>(),
   ]);
-  const nameOf = new Map((people ?? []).map((p) => [p.id, p.display_name]));
+  const nameOf = new Map((people ?? []).map((p) => [p.id, fullName(p)]));
   const circleOf = new Map((circles ?? []).map((c) => [c.id, c.name]));
   return requests.flatMap((r) => {
     const name = nameOf.get(r.member_id);
@@ -74,7 +75,7 @@ async function Welcome() {
   const [upcoming, asking] = await Promise.all([loadUpcoming(me.id, now, 4), loadJoinRequests(me.id)]);
   const [next, ...later] = upcoming;
   const thisWeek = upcoming.filter((e) => new Date(e.starts_at).getTime() - now.getTime() < WEEK_MS).length;
-  const firstName = me.display_name.split(" ")[0];
+  const firstName = greetingName(me);
 
   return (
     <>
