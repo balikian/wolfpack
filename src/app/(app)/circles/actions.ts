@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { circleWriteError, isUuid, parseCircleFields } from "@/lib/circles";
+import { emptyPhotoTrashLater } from "@/lib/photos";
 
 // Every write here runs as the signed-in person, so row-level security
 // decides what's allowed: admins manage circles; admins and circle managers
@@ -83,6 +84,8 @@ export async function deleteCircle(circleId: string): Promise<FormResult> {
     .select("id");
   if (error) return { error: circleWriteError(error) };
   if (!data?.length) return { error: "Couldn't delete the circle." };
+  // Its albums and events, and their photos, went with it; the files go next.
+  emptyPhotoTrashLater();
 
   redirect("/circles");
 }

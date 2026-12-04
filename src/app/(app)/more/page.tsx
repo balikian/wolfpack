@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { devSwitcherEnabled } from "@/lib/dev";
-import { CircleIcon, PeopleIcon, UserIcon } from "@/components/icons";
+import { CircleIcon, PeopleIcon, PhotoIcon, UserIcon } from "@/components/icons";
 import { InstallHelp } from "@/components/install-app";
 
 export const metadata: Metadata = { title: "More" };
@@ -24,6 +24,7 @@ export default function MorePage() {
 async function MoreContent() {
   const me = await requireMember();
   const links = [
+    { href: "/photos", label: "Photos", hint: "Albums, and every event's photos", Icon: PhotoIcon },
     { href: "/circles", label: "Circles", hint: "Smaller groups, open or secret", Icon: CircleIcon },
     {
       href: "/members",

@@ -10,6 +10,7 @@ import {
   MapIcon,
   MoreIcon,
   PeopleIcon,
+  PhotoIcon,
   UserIcon,
 } from "./icons";
 import { NewDot, useHasUnread } from "./unread";
@@ -37,11 +38,12 @@ const TABS: Item[] = [
 ];
 const TOP: Item[] = [
   ...TABS.slice(0, 4),
+  { href: "/photos", label: "Photos", Icon: PhotoIcon },
   { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/members", label: "Members", Icon: PeopleIcon },
   { href: "/profile", label: "Profile", Icon: UserIcon },
 ];
-const UNDER_MORE = ["/more", "/circles", "/members", "/profile"];
+const UNDER_MORE = ["/more", "/photos", "/circles", "/members", "/profile"];
 
 function isActive(href: string, path: string) {
   if (href === "/") return path === "/";

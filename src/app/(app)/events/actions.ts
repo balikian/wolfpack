@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
 import { EVENT_COLUMNS, parseEventForm, type EventRow, type RsvpStatus } from "@/lib/events";
 import { notifyEventCancelled, notifyEventChanged, notifyNewEvent } from "@/lib/notify";
+import { emptyPhotoTrashLater } from "@/lib/photos";
 
 // Every write runs as the signed-in person, so row-level security decides:
 // anyone can post to Everyone or to a circle they're in; the creator and
@@ -99,6 +100,8 @@ export async function deleteEvent(eventId: string): Promise<FormResult> {
   ]);
   const { data, error } = await supabase.from("events").delete().eq("id", eventId).select("id");
   if (error || !data?.length) return { error: "Couldn't delete the event." };
+  // Its photos went with it; their files go next.
+  emptyPhotoTrashLater();
 
   // Only events that hadn't happened yet count as cancelled.
   if (event && new Date(event.starts_at) > new Date()) {
@@ -107,6 +110,32 @@ export async function deleteEvent(eventId: string): Promise<FormResult> {
   }
 
   redirect("/events");
+}
+
+/**
+ * Makes one of the event's photos its poster, or (with null) removes the
+ * poster. The database allows only the event's maker or an admin, and only
+ * a photo of this event.
+ */
+export async function setEventPoster(eventId: string, photoId: string | null): Promise<FormResult> {
+  await requireMember();
+  if (!isUuid(eventId) || (photoId !== null && !isUuid(photoId))) return { error: "Couldn't change the poster." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("events")
+    .update({ poster_photo_id: photoId })
+    .eq("id", eventId)
+    .select("id");
+  if (error) {
+    console.error("setEventPoster failed", error);
+    return {
+      error: error.code === "23503" ? "That photo isn't from this event." : "Couldn't change the poster.",
+    };
+  }
+  if (!data?.length) return { error: "Only the person who made this event or an admin can change its poster." };
+  refresh();
+  return { error: null };
 }
 
 export async function setRsvp(eventId: string, status: RsvpStatus): Promise<FormResult> {

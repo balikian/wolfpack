@@ -20,7 +20,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 ## Step 2: Confirm stack details
 
 - [ ] Map tiles: confirm free OSM tiles are enough, or pick a tile provider
-- [ ] Storage limits: settle the video cap (proposed 500 MB / 10 min per file) against Supabase storage costs
+- [ ] Storage limits: settle the video cap (proposed 500 MB / 10 min per file) against Supabase storage costs (photos: free plan, capped at 900 MB of its 1 GB)
 - [x] Register a domain: wolfpackindustries.club
 - [x] Verify wolfpackindustries.club in Resend for sending email
 - [x] Point wolfpackindustries.club at Vercel
@@ -50,7 +50,9 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 
 ## Step 4: Media and polish
 
-- [ ] Photo and video uploads and albums (private buckets, signed links, GPS stripped)
+- [x] Photos and albums: an album on every event plus standalone albums for Everyone or a circle; resized on the phone (GPS and other metadata dropped), private bucket, signed links; uploads stop at 900 MB on the free plan
+- [x] Event posters: one of an event’s photos shown large under its name, picked by the event’s maker or an admin
+- [ ] Video uploads (waiting on open question 4 and the storage plan)
 - [x] Email notifications: new events (each, or a Monday roundup), changes and cancellations for people going, day-before reminders, and per-member choices on Profile
 - [x] Push notifications on phones (iPhone home screen app, Android, desktop browsers): events like the emails, plus chat in your circles and events you're going to; Pack chat off by default; per-member choices and a test button on Profile
 - [x] Unread dots: a marker on circles, events and chats with something new since you last looked (new or edited events, others' chat messages, and answers on events you made; on the Events, Chat and More/Circles links too)

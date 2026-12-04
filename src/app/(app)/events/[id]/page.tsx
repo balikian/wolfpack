@@ -21,6 +21,10 @@ import { MapView, type MapPoint } from "@/components/map-view";
 import { RsvpButtons } from "./rsvp-buttons";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { MarkSeen } from "@/components/unread";
+import { PhotoGrid } from "@/components/photos/photo-grid";
+import { PhotoUploader } from "@/components/photos/photo-uploader";
+import { EventPoster } from "@/components/photos/event-poster";
+import { loadPhotos, loadPhotoSpace } from "@/lib/photos";
 import { loadChat, nameMap } from "@/lib/chat";
 import { deleteEvent } from "../actions";
 import { NavIcon } from "@/components/icons";
@@ -57,12 +61,12 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
   // doesn't exist.
   const { data: event } = await supabase
     .from("events")
-    .select(EVENT_COLUMNS)
+    .select(`${EVENT_COLUMNS}, poster_photo_id`)
     .eq("id", id)
-    .maybeSingle<EventRow>();
+    .maybeSingle<EventRow & { poster_photo_id: string | null }>();
   if (!event) notFound();
 
-  const [{ data: rsvps }, { data: members }, { data: circle }, chat] = await Promise.all([
+  const [{ data: rsvps }, { data: members }, { data: circle }, chat, photos, space] = await Promise.all([
     supabase
       .from("event_rsvps")
       .select("event_id, member_id, status")
@@ -77,6 +81,8 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           .maybeSingle<Circle>()
       : Promise.resolve({ data: null }),
     loadChat({ room: "event", eventId: id }),
+    loadPhotos({ eventId: id }, me),
+    loadPhotoSpace(),
   ]);
 
   const nameOf = new Map((members ?? []).map((m) => [m.id, fullName(m)]));
@@ -95,6 +101,8 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
   const mine = answers.find((r) => r.member_id === me.id)?.status ?? null;
 
   const canEdit = event.created_by === me.id || me.role === "admin";
+  const poster = photos.find((p) => p.id === event.poster_photo_id) ?? null;
+  const spaceFull = space.used >= space.limit;
   const isOver = eventEndMs(event) < now.getTime();
   const kind = EVENT_KINDS[event.kind];
   const postedBy = event.created_by ? nameOf.get(event.created_by) : undefined;
@@ -133,6 +141,15 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           Times are {SITE_TIME_ZONE_LABEL}.{postedBy && ` Posted by ${postedBy}.`}
         </p>
       </header>
+
+      <EventPoster
+        eventId={event.id}
+        meId={me.id}
+        poster={poster}
+        canEdit={canEdit}
+        full={spaceFull}
+        hasPhotos={photos.length > 0}
+      />
 
       {hasMeetup && (
         <section className="flex flex-col gap-2">
@@ -204,6 +221,17 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         {cant.length > 0 && <PeopleLine label="Can't go" names={cant} />}
       </section>
 
+      {/* The Photos page links to #photos. */}
+      <section id="photos" className="flex scroll-mt-20 flex-col gap-2">
+        <h2 className="label">Photos{photos.length > 0 && ` (${photos.length})`}</h2>
+        <PhotoGrid
+          photos={photos}
+          emptyText={isOver ? "No photos yet. Got any from the day?" : "Photos from the day go here."}
+          poster={canEdit ? { eventId: event.id, currentId: poster?.id ?? null } : undefined}
+        />
+        <PhotoUploader place={{ eventId: event.id }} meId={me.id} full={spaceFull} />
+      </section>
+
       {/* Chat notifications open #chat. */}
       <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
         <h2 className="label">Chat</h2>
@@ -237,7 +265,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
             label="Delete"
             pendingLabel="Deleting…"
             variant="danger"
-            confirmText={`Delete "${event.title}"? Everyone's answers go with it. This can't be undone.`}
+            confirmText={`Delete "${event.title}"? Everyone's answers${photos.length ? ", its photos" : ""} and its chat go with it. This can't be undone.`}
           />
         </section>
       )}

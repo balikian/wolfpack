@@ -6,9 +6,10 @@
 //
 // For each test file it starts an empty database, adds a stand-in for the
 // parts of Supabase the migrations rely on (the auth schema, the anon /
-// authenticated / service_role roles and their default grants), applies every
-// migration in order, loads seed.sql, then runs the test. Afterwards it checks
-// that the test's rollback left every table exactly as it found it.
+// authenticated / service_role roles and their default grants, and the
+// storage tables), applies every migration in order, loads seed.sql, then
+// runs the test. Afterwards it checks that the test's rollback left every
+// table exactly as it found it.
 //
 // The Supabase SQL editor is still the real check before a release; this is
 // for catching mistakes early.
@@ -39,6 +40,35 @@ const SUPABASE_STANDIN = `
     )::uuid
   $$;
   grant execute on function auth.uid() to anon, authenticated, service_role;
+
+  -- Storage: just the tables and helper the migrations touch.
+  create schema storage;
+  grant usage on schema storage to anon, authenticated, service_role;
+  create table storage.buckets (
+    id text primary key,
+    name text not null,
+    public boolean default false,
+    file_size_limit bigint,
+    allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text,
+    owner uuid,
+    metadata jsonb,
+    created_at timestamptz default now(),
+    unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
+  create function storage.foldername(name text) returns text[] language plpgsql as $$
+    declare _parts text[];
+    begin
+      select string_to_array(name, '/') into _parts;
+      return _parts[1:array_length(_parts, 1) - 1];
+    end
+  $$;
 `;
 
 const sqlFiles = (dir, suffix) =>
@@ -59,12 +89,12 @@ if (tests.length === 0) {
   process.exit(1);
 }
 
-// Row counts of every table in public and auth, to compare before and after.
+// Row counts of every table in public, auth and storage, to compare before and after.
 async function rowCounts(db) {
   const { rows } = await db.query(`
     select table_schema || '.' || table_name as name
     from information_schema.tables
-    where table_schema in ('public', 'auth') and table_type = 'BASE TABLE'
+    where table_schema in ('public', 'auth', 'storage') and table_type = 'BASE TABLE'
     order by 1`);
   const counts = {};
   for (const { name } of rows) {
