@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml, notificationsLive, sendNotificationEmails, type Email } from "@/lib/email";
-import { EVENT_COLUMNS, EVENT_KINDS, type EventRow } from "@/lib/events";
+import { EVENT_COLUMNS, EVENT_KINDS, eventEndMs, type EventRow } from "@/lib/events";
 import { fullName } from "@/lib/names";
 import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
 import { clip, sendPush } from "@/lib/push";
@@ -359,14 +359,19 @@ async function claim(admin: Admin, kind: "reminder" | "weekly", key: string, mem
   return new Set((data ?? []).map((r) => r.member_id));
 }
 
-type DailyResult = { reminders: number; weekly: number };
+type DailyResult = { reminders: number; weekly: number; checkIns: number };
 
-/** The daily job: reminders for tomorrow's events, and on Mondays the roundup. */
+/**
+ * The daily job: reminders for tomorrow's events, a check-in nudge for
+ * yesterday's, and on Mondays the roundup.
+ */
 export async function sendDailyEmails(now = new Date()): Promise<DailyResult> {
   const admin = createAdminClient();
   const [people, circles] = await Promise.all([loadPeople(admin), loadCircleMembers(admin)]);
   const today = siteDay(now);
-  const result: DailyResult = { reminders: 0, weekly: 0 };
+  const result: DailyResult = { reminders: 0, weekly: 0, checkIns: 0 };
+
+  result.checkIns = await sendCheckInNudges(admin, people, circles, today);
 
   // Reminders: events starting tomorrow (site time), to everyone who's in.
   const tomorrow = addDays(today, 1);
@@ -469,6 +474,66 @@ export async function sendDailyEmails(now = new Date()): Promise<DailyResult> {
   }
 
   return result;
+}
+
+/**
+ * "Did you make it?": a push the morning after an event ends, to whoever
+ * said I'm in or Maybe and hasn't checked in. Check-in stays open 48 hours
+ * after the end, so there's a day or more left. Push only, for people with
+ * reminders on. Returns how many were sent.
+ */
+async function sendCheckInNudges(
+  admin: Admin,
+  people: People,
+  circles: Map<string, Set<string>>,
+  today: string,
+): Promise<number> {
+  const yesterdayStart = Date.parse(dayStartIso(addDays(today, -1)));
+  const todayStart = Date.parse(dayStartIso(today));
+  // Trips can run a couple of weeks, so look back that far for starts.
+  const { data: events, error } = await admin
+    .from("events")
+    .select(EVENT_COLUMNS)
+    .gte("starts_at", dayStartIso(addDays(today, -16)))
+    .lt("starts_at", dayStartIso(today))
+    .returns<EventRow[]>();
+  if (error) throw new Error(`check-ins: events failed: ${error.message}`);
+
+  let sent = 0;
+  for (const e of (events ?? []).filter((ev) => {
+    const end = eventEndMs(ev);
+    return end >= yesterdayStart && end < todayStart;
+  })) {
+    const [{ data: rsvps }, { data: done }] = await Promise.all([
+      admin
+        .from("event_rsvps")
+        .select("member_id")
+        .eq("event_id", e.id)
+        .in("status", ["going", "maybe"])
+        .returns<{ member_id: string }[]>(),
+      admin.from("event_check_ins").select("member_id").eq("event_id", e.id).returns<{ member_id: string }[]>(),
+    ]);
+    const checked = new Set((done ?? []).map((d) => d.member_id));
+    const wanting = (rsvps ?? [])
+      .filter((r) => !checked.has(r.member_id))
+      .map((r) => people.get(r.member_id))
+      .filter((p): p is Person => !!p && p.settings.push_reminders && canSee(p.id, e.circle_id, circles));
+    const claimed = await claim(admin, "reminder", `${e.id}:check-in`, wanting.map((p) => p.id));
+    const mine = wanting.filter((p) => claimed.has(p.id));
+    await sendPush(
+      mine.map((p) => ({
+        memberId: p.id,
+        message: {
+          title: `Did you make it to ${e.title}?`,
+          body: "Check in for your points before check-in closes.",
+          url: `/events/${e.id}`,
+          tag: `event-${e.id}`,
+        },
+      })),
+    );
+    sent += mine.length;
+  }
+  return sent;
 }
 
 // ---------------------------------------------------------------------------

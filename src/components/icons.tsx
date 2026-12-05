@@ -68,6 +68,13 @@ export const UserIcon = (p: IconProps) => (
     <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
   </Svg>
 );
+export const TrophyIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+    <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4" />
+    <path d="M12 13v4M8 20h8M10 17h4v3h-4z" />
+  </Svg>
+);
 export const PinIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />

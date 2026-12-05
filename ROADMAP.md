@@ -59,8 +59,8 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Carpools and bring lists: carpools on hikes, fishing, mushroom hunts, camping and "other" events (not parties or get-togethers), bring lists on every event; drivers offer seats, others take them, a need-a-ride list, phone notifications for the people in a car; anyone adds to the bring list and claims items
 - [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
 - [ ] Phone-friendly polish
-- [ ] Attendance check-in (open until 48 hours after an event ends)
-- [ ] Points and leaderboard, with circle events hidden from people outside the circle
+- [x] Attendance check-in (open from the start until 48 hours after an event ends; RSVPs settle at the start), with a Basecamp prompt and a push the morning after
+- [x] Points and leaderboard, with circle events hidden from people outside the circle; chefs and sous chefs per night at campouts, hosts at parties and get-togethers
 - [ ] Trip reports
 - [ ] Chat extras: loading older messages, photos in chat (unread markers came with unread dots)
 
@@ -78,5 +78,11 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 4. Is 500 MB / 10 minutes per video OK?
 5. Should secret circles be completely invisible to people outside them? (Proposed: yes.)
 6. ~~Is "Wolfpack" the site name, and which logo?~~ Answered: Wolfpack, with the wolf-and-moon badge (confirmed Dec 3).
-7. Do the default point values feel right, and is there a prize for the yearly winner?
+7. Is there a prize for the yearly winner? Point values agreed Dec 4 and built (they're in the `point_values` table, so they can change without new code):
+   - Showing up (checked in): hike, fishing trip or mushroom hunt 10; camping 20; party, get-together or other 5.
+   - Making the event 5; hosting a party or get-together 20; campout chef 10 a night, sous chef 5 a night.
+   - Driving 2 per rider and bringing a bring-list item 1 (only if you checked in).
+   - No-show: said I'm in, then no "I was there" by the time check-in closed, −5. Maybe or "Can't" before it starts costs nothing.
+   - Honor system: you check yourself in (the event's maker or an admin can check others in), and anyone names chefs, sous chefs and hosts.
+   - Not decided yet: the leaderboard shows this year and all time, so nothing resets. Is that right? Should admins be able to change the point values on the site rather than in Supabase?
 8. Are free OpenStreetMap tiles (plus the USGS topo and satellite layers) enough, or do we want a paid map provider?

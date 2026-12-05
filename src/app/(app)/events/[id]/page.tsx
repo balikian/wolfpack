@@ -11,6 +11,8 @@ import {
   EVENT_KINDS,
   directionsUrl,
   eventEndMs,
+  eventNights,
+  eventPhase,
   type EventRow,
   type Rsvp,
 } from "@/lib/events";
@@ -19,6 +21,10 @@ import { formatDay, formatTime, formatWhen, SITE_TIME_ZONE_LABEL } from "@/lib/t
 import { ActionButton } from "@/components/action-button";
 import { MapView, type MapPoint } from "@/components/map-view";
 import { RsvpButtons } from "./rsvp-buttons";
+import { CheckInButtons } from "./check-in-buttons";
+import { Crew } from "./crew";
+import { loadAttendance, loadPointValues } from "@/lib/points-server";
+import { checkIn } from "../attendance-actions";
 import { Rides } from "./rides";
 import { BringList } from "./bring-list";
 import { loadEventExtras } from "@/lib/event-extras-server";
@@ -77,8 +83,19 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     .maybeSingle<EventRow & { poster_photo_id: string | null }>();
   if (!event) notFound();
 
-  const { carpools: hasCarpools, bringList: hasBringList } = EVENT_KINDS[event.kind];
-  const [{ data: rsvps }, { data: members }, { data: circle }, chat, photos, space, extras] = await Promise.all([
+  const { carpools: hasCarpools, bringList: hasBringList, crew: crewType } = EVENT_KINDS[event.kind];
+  const [
+    { data: rsvps },
+    { data: members },
+    { data: circle },
+    chat,
+    photos,
+    space,
+    extras,
+    attendance,
+    pointValues,
+    { data: circleMembers },
+  ] = await Promise.all([
     supabase
       .from("event_rsvps")
       .select("event_id, member_id, status")
@@ -96,6 +113,12 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     loadPhotos({ eventId: id }, me),
     loadPhotoSpace(),
     hasCarpools || hasBringList ? loadEventExtras(id) : null,
+    loadAttendance(id),
+    crewType ? loadPointValues() : [],
+    // Who can be named chef or host on a circle's event: its members.
+    event.circle_id
+      ? supabase.from("circle_members").select("member_id").eq("circle_id", event.circle_id).returns<{ member_id: string }[]>()
+      : Promise.resolve({ data: null }),
   ]);
 
   const byId = new Map((members ?? []).map((m) => [m.id, m]));
@@ -122,6 +145,17 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
   const poster = photos.find((p) => p.id === event.poster_photo_id) ?? null;
   const spaceFull = space.used >= space.limit;
   const isOver = eventEndMs(event) < now.getTime();
+  const phase = eventPhase(event, now);
+  const isAdmin = me.role === "admin";
+  const checkedIn = new Map(
+    attendance.checkIns.filter((c) => activeIds.has(c.member_id)).map((c) => [c.member_id, c.attended]),
+  );
+  const myCheckIn = checkedIn.get(me.id) ?? null;
+  const inCircle = circleMembers ? new Set(circleMembers.map((m) => m.member_id)) : null;
+  const crewChoices = (members ?? [])
+    .filter((m) => m.status === "active" && (!inCircle || inCircle.has(m.id)))
+    .map((m) => ({ id: m.id, name: fullName(m) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const kind = EVENT_KINDS[event.kind];
   const postedBy = event.created_by ? nameOf.get(event.created_by) : undefined;
 
@@ -193,10 +227,19 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
 
-      {!isOver && (
+      {phase === "before" && (
         <section className="flex flex-col gap-2">
           <h2 className="label">Are you in?</h2>
           <RsvpButtons eventId={event.id} current={mine} />
+        </section>
+      )}
+      {phase === "check-in" && (
+        <section className="flex flex-col gap-2">
+          <h2 className="label">Were you there?</h2>
+          <CheckInButtons eventId={event.id} memberId={me.id} current={myCheckIn} />
+          <p className="text-xs text-muted">
+            Check-in counts for points. It&apos;s open until 48 hours after the end.
+          </p>
         </section>
       )}
 
@@ -230,14 +273,41 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="label">
-          {isOver ? "Who said they would go" : "Who is coming"}
-        </h2>
-        <Faces label="Going" people={going} />
-        {maybe.length > 0 && <Faces label="Maybe" people={maybe} />}
-        {cant.length > 0 && <PeopleLine label="Can't go" names={cant.map((p) => p.name)} />}
-      </section>
+      {phase === "before" ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="label">Who is coming</h2>
+          <Faces label="Going" people={going} />
+          {maybe.length > 0 && <Faces label="Maybe" people={maybe} />}
+          {cant.length > 0 && <PeopleLine label="Can't go" names={cant.map((p) => p.name)} />}
+        </section>
+      ) : (
+        <WhoWasThere
+          eventId={event.id}
+          checkedIn={checkedIn}
+          going={going}
+          maybe={maybe}
+          cant={cant}
+          byId={byId}
+          open={phase === "check-in"}
+          canMark={phase === "check-in" && canEdit}
+          meId={me.id}
+        />
+      )}
+
+      {crewType && (
+        <Crew
+          eventId={event.id}
+          type={crewType}
+          nights={crewType === "kitchen" ? eventNights(event) : 1}
+          startsAt={event.starts_at}
+          crew={attendance.crew}
+          people={peopleById}
+          choices={crewChoices}
+          editable={phase !== "after" || isAdmin}
+          values={Object.fromEntries(pointValues.map((v) => [v.key, v.points]))}
+          now={now}
+        />
+      )}
 
       {extras && (
         <>
@@ -395,6 +465,79 @@ function Faces({ label, people }: { label: string; people: Person[] }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Once it has started: who checked in as there, who said they'd come but
+ * hasn't checked in, and who couldn't make it. The event's maker or an
+ * admin can check people in while it's open.
+ */
+function WhoWasThere({
+  eventId,
+  checkedIn,
+  going,
+  maybe,
+  cant,
+  byId,
+  open,
+  canMark,
+  meId,
+}: {
+  eventId: string;
+  checkedIn: Map<string, boolean>;
+  going: Person[];
+  maybe: Person[];
+  cant: Person[];
+  byId: Map<string, MemberName>;
+  open: boolean;
+  canMark: boolean;
+  meId: string;
+}) {
+  const person = (id: string): Person[] => {
+    const m = byId.get(id);
+    return m ? [{ id, name: fullName(m), realName: m.display_name, avatar: avatarUrl(m.avatar_path) }] : [];
+  };
+  const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
+  const there = [...checkedIn].filter(([, yes]) => yes).flatMap(([id]) => person(id)).sort(byName);
+  const notThere = [...checkedIn].filter(([, yes]) => !yes).flatMap(([id]) => person(id));
+  const waiting = [...going, ...maybe].filter((p) => !checkedIn.has(p.id)).sort(byName);
+  const couldnt = [...notThere, ...cant.filter((p) => !checkedIn.has(p.id))].sort(byName);
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="label">Who was there</h2>
+      <Faces label="There" people={there} />
+      {waiting.length > 0 &&
+        (canMark ? (
+          <div className="flex flex-col gap-1.5">
+            <p className="font-semibold">Said they&apos;d come, not checked in ({waiting.length})</p>
+            <ul className="flex flex-col gap-1.5">
+              {waiting.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar name={p.realName} url={p.avatar} size={28} />
+                    <span className="text-sm">{p.name}</span>
+                  </span>
+                  {p.id !== meId && (
+                    <ActionButton
+                      action={checkIn.bind(null, eventId, p.id, true)}
+                      label="They were there"
+                      pendingLabel="Saving…"
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <PeopleLine
+            label={open ? "Said they'd come, not checked in yet" : "Said they'd come, didn't check in"}
+            names={waiting.map((p) => p.name)}
+          />
+        ))}
+      {couldnt.length > 0 && <PeopleLine label="Couldn't make it" names={couldnt.map((p) => p.name)} />}
+    </section>
   );
 }
 

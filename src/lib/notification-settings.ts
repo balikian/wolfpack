@@ -47,7 +47,11 @@ export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: 
 export const PUSH_CHOICES: { name: keyof PushSettings; label: string; hint?: string }[] = [
   { name: "push_new_events", label: "New events" },
   { name: "push_event_changes", label: "Changes and cancellations", hint: "Events you said I'm in or Maybe to" },
-  { name: "push_reminders", label: "Reminder the morning before", hint: "Events you said I'm in to" },
+  {
+    name: "push_reminders",
+    label: "Reminder the morning before",
+    hint: "Events you said I'm in to; and the morning after, a nudge to check in if you haven't",
+  },
   { name: "push_chat_circles", label: "Chat in your circles" },
   { name: "push_chat_events", label: "Chat in events you're going to" },
   { name: "push_chat_everyone", label: "Pack chat", hint: "The room for everyone; it can get busy" },

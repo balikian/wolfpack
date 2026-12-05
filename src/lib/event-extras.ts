@@ -1,5 +1,5 @@
 // Carpools and bring lists on an event page. Which kinds of event have them
-// is EVENT_KINDS[kind].extras (src/lib/events.ts). Shared types; the loader
+// is EVENT_KINDS[kind].carpools and .bringList (src/lib/events.ts). Shared types; the loader
 // is in event-extras-server.ts.
 
 export type Car = {

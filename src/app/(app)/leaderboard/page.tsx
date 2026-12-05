@@ -1,0 +1,193 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import type { Metadata } from "next";
+import { requireMember } from "@/lib/members";
+import { createClient } from "@/lib/supabase/server";
+import { loadLedger, loadPointValues } from "@/lib/points-server";
+import type { LedgerRow } from "@/lib/points";
+import { dayStartIso, formatDay, siteDay } from "@/lib/time";
+import { fullName } from "@/lib/names";
+import { avatarUrl } from "@/lib/avatars";
+import { Avatar } from "@/components/avatar";
+
+export const metadata: Metadata = { title: "Leaderboard" };
+
+type MemberRow = { id: string; display_name: string; pack_name: string | null; avatar_path: string | null };
+
+export default function LeaderboardPage({ searchParams }: PageProps<"/leaderboard">) {
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6">
+      <h1 className="display text-4xl">Leaderboard</h1>
+      <Suspense fallback={<p>Loading…</p>}>
+        <LeaderboardContent searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function LeaderboardContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const me = await requireMember();
+  const allTime = (await searchParams).all === "1";
+  await connection();
+  const now = new Date();
+  const year = siteDay(now).slice(0, 4);
+  const since = allTime ? undefined : dayStartIso(`${year}-01-01`);
+
+  const supabase = await createClient();
+  const [ledger, values, { data: members }] = await Promise.all([
+    loadLedger(since),
+    loadPointValues(),
+    supabase
+      .from("members")
+      .select("id, display_name, pack_name, avatar_path")
+      .eq("status", "active")
+      .returns<MemberRow[]>(),
+  ]);
+
+  const totals = new Map<string, number>();
+  for (const r of ledger) totals.set(r.member_id, (totals.get(r.member_id) ?? 0) + r.points);
+  const rows = (members ?? [])
+    .map((m) => ({ ...m, name: fullName(m), points: totals.get(m.id) ?? 0 }))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  // Ties share a place: 1, 2, 2, 4.
+  const ranked = rows.map((r) => ({ ...r, place: rows.findIndex((x) => x.points === r.points) + 1 }));
+
+  const mine = ledger.filter((r) => r.member_id === me.id);
+  const label = new Map(values.map((v) => [v.key, v.label]));
+
+  const tab = (active: boolean) =>
+    `inline-flex min-h-9 items-center rounded-md px-3 text-sm font-semibold ${
+      active ? "bg-ink text-paper" : "border border-line"
+    }`;
+
+  return (
+    <>
+      <nav aria-label="Which points" className="flex gap-2">
+        <Link href="/leaderboard" className={tab(!allTime)} aria-current={!allTime ? "page" : undefined}>
+          {year}
+        </Link>
+        <Link href="/leaderboard?all=1" className={tab(allTime)} aria-current={allTime ? "page" : undefined}>
+          All time
+        </Link>
+      </nav>
+
+      <ol className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
+        {ranked.map((r) => (
+          <li
+            key={r.id}
+            className={`flex items-center gap-3 px-3 py-2.5 ${r.id === me.id ? "bg-blaze/10" : ""}`}
+          >
+            <span className="w-7 text-right font-bold tabular-nums text-muted">{r.place}</span>
+            <Avatar name={r.display_name} url={avatarUrl(r.avatar_path)} size={36} />
+            <span className="min-w-0 flex-1 truncate font-semibold">
+              {r.name}
+              {r.id === me.id && <span className="font-normal text-muted"> (you)</span>}
+            </span>
+            <span className="font-bold tabular-nums">{r.points}</span>
+          </li>
+        ))}
+      </ol>
+
+      <Suspense fallback={null}>
+        <MyPoints rows={mine} label={label} now={now} allTime={allTime} year={year} />
+      </Suspense>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="label">How points work</h2>
+        <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
+          {values.map((v) => (
+            <li key={v.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span>{v.label}</span>
+              <span className="font-bold tabular-nums">{v.points > 0 ? `+${v.points}` : v.points}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">
+          Showing up counts when you check in on the event page (open from the start until 48 hours after
+          the end). Anyone can say who hosted or cooked. Points from a circle&apos;s events only show to
+          people in that circle.
+        </p>
+      </section>
+    </>
+  );
+}
+
+/** This person's points, event by event, newest first. */
+async function MyPoints({
+  rows,
+  label,
+  now,
+  allTime,
+  year,
+}: {
+  rows: LedgerRow[];
+  label: Map<string, string>;
+  now: Date;
+  allTime: boolean;
+  year: string;
+}) {
+  const heading = allTime ? "Your points" : `Your points in ${year}`;
+  if (rows.length === 0) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h2 className="label">{heading}</h2>
+        <p className="text-muted">None yet. Check in at the next thing you go to.</p>
+      </section>
+    );
+  }
+
+  const supabase = await createClient();
+  const ids = [...new Set(rows.map((r) => r.event_id))];
+  const { data: events } = await supabase
+    .from("events")
+    .select("id, title")
+    .in("id", ids)
+    .returns<{ id: string; title: string }[]>();
+  const titleOf = new Map((events ?? []).map((e) => [e.id, e.title]));
+
+  const byEvent = new Map<string, LedgerRow[]>();
+  for (const r of rows) {
+    if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []);
+    byEvent.get(r.event_id)!.push(r);
+  }
+  const groups = [...byEvent.values()].sort((a, b) => b[0].earned_at.localeCompare(a[0].earned_at));
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="label">{heading}</h2>
+      <ul className="flex flex-col gap-3">
+        {groups.map((g) => {
+          const eventId = g[0].event_id;
+          const sum = g.reduce((n, r) => n + r.points, 0);
+          return (
+            <li key={eventId} className="flex flex-col gap-1 rounded-md border border-line bg-card p-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <Link href={`/events/${eventId}`} className="min-w-0 font-semibold underline">
+                  {titleOf.get(eventId) ?? "An event"}
+                </Link>
+                <span className="font-bold tabular-nums">{sum}</span>
+              </div>
+              <p className="text-xs text-muted">{formatDay(g[0].earned_at, now)}</p>
+              <ul className="flex flex-col text-sm">
+                {g.map((r) => (
+                  <li key={r.reason} className="flex justify-between gap-3">
+                    <span>
+                      {label.get(r.reason) ?? r.reason}
+                      {r.times > 1 && ` ×${r.times}`}
+                    </span>
+                    <span className="tabular-nums">{r.points > 0 ? `+${r.points}` : r.points}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

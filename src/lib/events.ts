@@ -1,21 +1,23 @@
 import "server-only";
 import { isUuid } from "@/lib/circles";
-import { localInputToIso } from "@/lib/time";
+import { localInputToIso, siteDay } from "@/lib/time";
 import { normalizeTrailUrl } from "@/lib/trails";
 
 // `color` is the kind's trail-blaze color (a CSS color from globals.css).
 // `startTime` is what a new event's start time is set to when that kind is
 // picked: outdoor trips start early, parties in the evening. `carpools` and
-// `bringList` say whether its page has those. The labels read naturally
-// in emails ("posted a mushroom hunt").
+// `bringList` say whether its page has those. `crew` is who gets named on
+// it for points: chefs and sous chefs each night of a campout, or the
+// hosts of a party. The labels read naturally in emails ("posted a
+// mushroom hunt").
 export const EVENT_KINDS = {
-  hike: { label: "Hike", emoji: "🥾", color: "var(--blaze)", startTime: "08:00", carpools: true, bringList: true },
-  fishing: { label: "Fishing trip", emoji: "🎣", color: "var(--river)", startTime: "08:00", carpools: true, bringList: true },
-  mushrooms: { label: "Mushroom hunt", emoji: "🍄", color: "var(--gold)", startTime: "08:00", carpools: true, bringList: true },
-  camping: { label: "Camping trip", emoji: "⛺", color: "var(--forest)", startTime: "08:00", carpools: true, bringList: true },
-  party: { label: "Party", emoji: "🎉", color: "var(--berry)", startTime: "18:00", carpools: false, bringList: true },
-  hangout: { label: "Get-together", emoji: "🍻", color: "var(--gold)", startTime: "18:00", carpools: false, bringList: true },
-  other: { label: "Other", emoji: "📅", color: "var(--river)", startTime: "08:00", carpools: true, bringList: true },
+  hike: { label: "Hike", emoji: "🥾", color: "var(--blaze)", startTime: "08:00", carpools: true, bringList: true, crew: null },
+  fishing: { label: "Fishing trip", emoji: "🎣", color: "var(--river)", startTime: "08:00", carpools: true, bringList: true, crew: null },
+  mushrooms: { label: "Mushroom hunt", emoji: "🍄", color: "var(--gold)", startTime: "08:00", carpools: true, bringList: true, crew: null },
+  camping: { label: "Camping trip", emoji: "⛺", color: "var(--forest)", startTime: "08:00", carpools: true, bringList: true, crew: "kitchen" },
+  party: { label: "Party", emoji: "🎉", color: "var(--berry)", startTime: "18:00", carpools: false, bringList: true, crew: "hosts" },
+  hangout: { label: "Get-together", emoji: "🍻", color: "var(--gold)", startTime: "18:00", carpools: false, bringList: true, crew: "hosts" },
+  other: { label: "Other", emoji: "📅", color: "var(--river)", startTime: "08:00", carpools: true, bringList: true, crew: null },
 } as const;
 
 export type EventKind = keyof typeof EVENT_KINDS;
@@ -45,11 +47,38 @@ export const EVENT_COLUMNS =
 
 export type Rsvp = { event_id: string; member_id: string; status: RsvpStatus };
 
-/** When an event counts as over: its end, or 4 hours after it starts. */
+/**
+ * When an event counts as over: its end, or 4 hours after it starts. (The
+ * database uses the same rule: event_ends_at in the check_ins_and_points
+ * migration.)
+ */
 export function eventEndMs(e: Pick<EventRow, "starts_at" | "ends_at">): number {
   return e.ends_at
     ? new Date(e.ends_at).getTime()
     : new Date(e.starts_at).getTime() + 4 * 60 * 60 * 1000;
+}
+
+/** Check-in stays open this long after an event ends. */
+export const CHECK_IN_HOURS = 48;
+
+/**
+ * Where an event is in its life: "before" it starts (RSVPs can change),
+ * "check-in" from the start until 48 hours after it ends, then "after".
+ */
+export function eventPhase(e: Pick<EventRow, "starts_at" | "ends_at">, now: Date): "before" | "check-in" | "after" {
+  const t = now.getTime();
+  if (t < new Date(e.starts_at).getTime()) return "before";
+  return t < eventEndMs(e) + CHECK_IN_HOURS * 60 * 60 * 1000 ? "check-in" : "after";
+}
+
+/**
+ * How many nights an event spans, in site time: Fri to Sun is 2. Same day,
+ * or no end time, is 1. (The database: event_nights.)
+ */
+export function eventNights(e: Pick<EventRow, "starts_at" | "ends_at">): number {
+  const day = (iso: string) => Date.parse(`${siteDay(new Date(iso))}T00:00Z`);
+  const days = Math.round((day(e.ends_at ?? e.starts_at) - day(e.starts_at)) / 86_400_000);
+  return Math.max(1, days);
 }
 
 export type EventFields = Omit<EventRow, "id" | "created_by">;

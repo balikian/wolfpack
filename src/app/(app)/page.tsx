@@ -4,6 +4,9 @@ import { connection } from "next/server";
 import { requireMember } from "@/lib/members";
 import { EventList } from "./events/event-list";
 import { RsvpButtons } from "./events/[id]/rsvp-buttons";
+import { CheckInButtons } from "./events/[id]/check-in-buttons";
+import { loadCheckInsDue } from "@/lib/points-server";
+import { formatWhen } from "@/lib/time";
 import { PlusIcon } from "@/components/icons";
 import { InstallBanner } from "@/components/install-app";
 import { SITE_TIME_ZONE } from "@/lib/time";
@@ -49,6 +52,18 @@ async function loadJoinRequests(meId: string) {
   });
 }
 
+/** Whether this person has checked in to an event: true, false or not yet. */
+async function myCheckIn(eventId: string, meId: string): Promise<boolean | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("event_check_ins")
+    .select("attended")
+    .eq("event_id", eventId)
+    .eq("member_id", meId)
+    .maybeSingle<{ attended: boolean }>();
+  return data?.attended ?? null;
+}
+
 // "Fri, Dec 4"
 const todayFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: SITE_TIME_ZONE,
@@ -73,8 +88,16 @@ async function Welcome() {
   const me = await requireMember();
   await connection();
   const now = new Date();
-  const [upcoming, asking] = await Promise.all([loadUpcoming(me.id, now, 4), loadJoinRequests(me.id)]);
+  const [upcoming, asking, due] = await Promise.all([
+    loadUpcoming(me.id, now, 4),
+    loadJoinRequests(me.id),
+    loadCheckInsDue(me.id, now),
+  ]);
   const [next, ...later] = upcoming;
+  // Once the next thing has started, its RSVP buttons become check-in.
+  const nextStarted = next ? new Date(next.starts_at).getTime() <= now.getTime() : false;
+  const nextCheckIn = nextStarted ? await myCheckIn(next.id, me.id) : null;
+  const dueElsewhere = due.filter((e) => e.id !== next?.id);
   const thisWeek = upcoming.filter((e) => new Date(e.starts_at).getTime() - now.getTime() < WEEK_MS).length;
   const firstName = greetingName(me);
 
@@ -113,11 +136,33 @@ async function Welcome() {
         </section>
       )}
 
+      {dueElsewhere.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-lg border border-blaze bg-card p-3">
+          <h2 className="label">Did you make it?</h2>
+          {dueElsewhere.slice(0, 3).map((e) => (
+            <div key={e.id} className="flex flex-col gap-2">
+              <p>
+                <Link href={`/events/${e.id}`} className="font-semibold underline">
+                  {e.title}
+                </Link>{" "}
+                <span className="text-sm text-muted">{formatWhen(e.starts_at, e.ends_at, now)}</span>
+              </p>
+              <CheckInButtons eventId={e.id} memberId={me.id} current={null} />
+            </div>
+          ))}
+          <p className="text-xs text-muted">Checking in counts for points.</p>
+        </section>
+      )}
+
       {next ? (
         <section className="flex flex-col gap-2.5">
-          <h2 className="label">Next up</h2>
+          <h2 className="label">{nextStarted ? "Happening now" : "Next up"}</h2>
           <EventList events={[next]} now={now} />
-          <RsvpButtons eventId={next.id} current={next.myStatus} />
+          {nextStarted ? (
+            <CheckInButtons eventId={next.id} memberId={me.id} current={nextCheckIn} />
+          ) : (
+            <RsvpButtons eventId={next.id} current={next.myStatus} />
+          )}
         </section>
       ) : (
         <section className="flex flex-col gap-2.5">

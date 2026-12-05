@@ -152,6 +152,8 @@ export async function setRsvp(eventId: string, status: RsvpStatus): Promise<Form
       { onConflict: "event_id,member_id" },
     );
   if (error) {
+    // RSVPs settle when the event starts; check-in takes over.
+    if (error.code === "42501") return { error: "It's already started. Check in instead." };
     console.error("setRsvp failed", error);
     return { error: "Couldn't save your answer." };
   }

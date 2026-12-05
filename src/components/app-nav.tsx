@@ -11,6 +11,7 @@ import {
   MoreIcon,
   PeopleIcon,
   PhotoIcon,
+  TrophyIcon,
 } from "./icons";
 import { Avatar } from "./avatar";
 import { NewDot, useHasUnread } from "./unread";
@@ -26,7 +27,7 @@ type Item = {
 const anyEvent = (k: string) => k.startsWith("event:");
 const anyCircle = (k: string) => k.startsWith("circle:");
 
-// Phones: five tabs along the bottom; circles, members and profile sit
+// Phones: five tabs along the bottom; circles, members, the leaderboard and profile sit
 // under More. Desktop: everything along the top bar.
 const TABS: Item[] = [
   { href: "/", label: "Basecamp", Icon: HomeIcon },
@@ -41,9 +42,10 @@ const TOP: Item[] = [
   { href: "/photos", label: "Photos", Icon: PhotoIcon },
   { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/members", label: "Members", Icon: PeopleIcon },
+  { href: "/leaderboard", label: "Leaderboard", Icon: TrophyIcon },
   // Profile is your photo, at the end of the top bar (ProfileLink).
 ];
-const UNDER_MORE = ["/more", "/photos", "/circles", "/members", "/profile"];
+const UNDER_MORE = ["/more", "/photos", "/circles", "/members", "/leaderboard", "/profile"];
 
 function isActive(href: string, path: string) {
   if (href === "/") return path === "/";

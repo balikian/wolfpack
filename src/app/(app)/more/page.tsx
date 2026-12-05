@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { devSwitcherEnabled } from "@/lib/dev";
-import { CircleIcon, PeopleIcon, PhotoIcon, UserIcon } from "@/components/icons";
+import { CircleIcon, PeopleIcon, PhotoIcon, TrophyIcon, UserIcon } from "@/components/icons";
 import { InstallHelp } from "@/components/install-app";
 
 export const metadata: Metadata = { title: "More" };
@@ -32,6 +32,7 @@ async function MoreContent() {
       hint: "Everyone in the pack, with call and text links",
       Icon: PeopleIcon,
     },
+    { href: "/leaderboard", label: "Leaderboard", hint: "Points for showing up, hosting and cooking", Icon: TrophyIcon },
     { href: "/profile", label: "Profile", hint: "Your name, phone, look and RSVPs", Icon: UserIcon },
   ];
 
