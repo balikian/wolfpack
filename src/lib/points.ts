@@ -23,3 +23,6 @@ export type LedgerRow = {
 };
 
 export type PointValue = { key: string; points: number; label: string };
+
+/** Point values run from -1000 to 1000 (point_values_points_check). */
+export const POINTS_MAX = 1000;

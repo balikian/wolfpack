@@ -78,11 +78,11 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 4. Is 500 MB / 10 minutes per video OK?
 5. Should secret circles be completely invisible to people outside them? (Proposed: yes.)
 6. ~~Is "Wolfpack" the site name, and which logo?~~ Answered: Wolfpack, with the wolf-and-moon badge (confirmed Dec 3).
-7. Is there a prize for the yearly winner? Point values agreed Dec 4 and built (they're in the `point_values` table, so they can change without new code):
+7. ~~Is there a prize for the yearly winner?~~ Answered: no real prize, just a gag one Scott hands out himself (nothing for the site to do). Point values agreed Dec 4 and built (they're in the `point_values` table, so they can change without new code):
    - Showing up (checked in): hike, fishing trip or mushroom hunt 10; camping 20; party, get-together or other 5.
    - Making the event 5; hosting a party or get-together 20; campout chef 10 a night, sous chef 5 a night.
    - Driving 2 per rider and bringing a bring-list item 1 (only if you checked in).
    - No-show: said I'm in, then no "I was there" by the time check-in closed, −5. Maybe or "Can't" before it starts costs nothing.
    - Honor system: you check yourself in (the event's maker or an admin can check others in), and anyone names chefs, sous chefs and hosts.
-   - Not decided yet: the leaderboard shows this year and all time, so nothing resets. Is that right? Should admins be able to change the point values on the site rather than in Supabase?
+   - Answered Dec 4: the leaderboard is per year (a tab for each year, no all-time), and admins edit the point values on the leaderboard page. A change applies to every year, past ones too.
 8. Are free OpenStreetMap tiles (plus the USGS topo and satellite layers) enough, or do we want a paid map provider?

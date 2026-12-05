@@ -4,9 +4,10 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
-import { loadLedger, loadPointValues } from "@/lib/points-server";
+import { loadLedger, loadPointValues, loadPointYears } from "@/lib/points-server";
 import type { LedgerRow } from "@/lib/points";
-import { dayStartIso, formatDay, siteDay } from "@/lib/time";
+import { formatDay } from "@/lib/time";
+import { PointValuesForm } from "./point-values-form";
 import { fullName } from "@/lib/names";
 import { avatarUrl } from "@/lib/avatars";
 import { Avatar } from "@/components/avatar";
@@ -32,15 +33,17 @@ async function LeaderboardContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const me = await requireMember();
-  const allTime = (await searchParams).all === "1";
+  const asked = Number((await searchParams).year);
   await connection();
   const now = new Date();
-  const year = siteDay(now).slice(0, 4);
-  const since = allTime ? undefined : dayStartIso(`${year}-01-01`);
+  // Each year is its own race; the newest is shown unless one is picked.
+  const years = await loadPointYears(now);
+  const year = years.includes(asked) ? asked : years[0];
+  const isAdmin = me.role === "admin";
 
   const supabase = await createClient();
   const [ledger, values, { data: members }] = await Promise.all([
-    loadLedger(since),
+    loadLedger(year),
     loadPointValues(),
     supabase
       .from("members")
@@ -67,14 +70,22 @@ async function LeaderboardContent({
 
   return (
     <>
-      <nav aria-label="Which points" className="flex gap-2">
-        <Link href="/leaderboard" className={tab(!allTime)} aria-current={!allTime ? "page" : undefined}>
-          {year}
-        </Link>
-        <Link href="/leaderboard?all=1" className={tab(allTime)} aria-current={allTime ? "page" : undefined}>
-          All time
-        </Link>
-      </nav>
+      {years.length > 1 ? (
+        <nav aria-label="Year" className="flex flex-wrap gap-2">
+          {years.map((y) => (
+            <Link
+              key={y}
+              href={y === years[0] ? "/leaderboard" : `/leaderboard?year=${y}`}
+              className={tab(y === year)}
+              aria-current={y === year ? "page" : undefined}
+            >
+              {y}
+            </Link>
+          ))}
+        </nav>
+      ) : (
+        <p className="font-semibold">{year}</p>
+      )}
 
       <ol className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
         {ranked.map((r) => (
@@ -94,23 +105,28 @@ async function LeaderboardContent({
       </ol>
 
       <Suspense fallback={null}>
-        <MyPoints rows={mine} label={label} now={now} allTime={allTime} year={year} />
+        <MyPoints rows={mine} label={label} now={now} year={year} />
       </Suspense>
 
       <section className="flex flex-col gap-2">
         <h2 className="label">How points work</h2>
-        <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
-          {values.map((v) => (
-            <li key={v.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span>{v.label}</span>
-              <span className="font-bold tabular-nums">{v.points > 0 ? `+${v.points}` : v.points}</span>
-            </li>
-          ))}
-        </ul>
+        {isAdmin ? (
+          <PointValuesForm values={values} />
+        ) : (
+          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
+            {values.map((v) => (
+              <li key={v.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>{v.label}</span>
+                <span className="font-bold tabular-nums">{v.points > 0 ? `+${v.points}` : v.points}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="text-xs text-muted">
           Showing up counts when you check in on the event page (open from the start until 48 hours after
           the end). Anyone can say who hosted or cooked. Points from a circle&apos;s events only show to
           people in that circle.
+          {isAdmin && " Changing a value changes every year's totals, past years too."}
         </p>
       </section>
     </>
@@ -122,16 +138,14 @@ async function MyPoints({
   rows,
   label,
   now,
-  allTime,
   year,
 }: {
   rows: LedgerRow[];
   label: Map<string, string>;
   now: Date;
-  allTime: boolean;
-  year: string;
+  year: number;
 }) {
-  const heading = allTime ? "Your points" : `Your points in ${year}`;
+  const heading = `Your points in ${year}`;
   if (rows.length === 0) {
     return (
       <section className="flex flex-col gap-2">

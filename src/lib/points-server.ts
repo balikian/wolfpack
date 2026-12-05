@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { CHECK_IN_HOURS, EVENT_COLUMNS, eventPhase, type EventRow } from "@/lib/events";
 import type { CheckIn, CrewEntry, LedgerRow, PointValue } from "@/lib/points";
+import { dayStartIso, siteDay } from "@/lib/time";
 
 /** An event's check-ins and its chefs or hosts. */
 export async function loadAttendance(eventId: string): Promise<{ checkIns: CheckIn[]; crew: CrewEntry[] }> {
@@ -19,17 +20,34 @@ export async function loadAttendance(eventId: string): Promise<{ checkIns: Check
 }
 
 /**
- * Point rows, from events that started on or after `since` (all of them
- * without it). Only what this person can see: a circle's events count only
- * for people in that circle.
+ * Point rows from events that started in a year (site time). Only what
+ * this person can see: a circle's events count only for people in that
+ * circle.
  */
-export async function loadLedger(since?: string): Promise<LedgerRow[]> {
+export async function loadLedger(year: number): Promise<LedgerRow[]> {
   const supabase = await createClient();
-  let query = supabase.from("points_ledger").select("member_id, event_id, earned_at, reason, times, points");
-  if (since) query = query.gte("earned_at", since);
-  const { data, error } = await query.returns<LedgerRow[]>();
+  const { data, error } = await supabase
+    .from("points_ledger")
+    .select("member_id, event_id, earned_at, reason, times, points")
+    .gte("earned_at", dayStartIso(`${year}-01-01`))
+    .lt("earned_at", dayStartIso(`${year + 1}-01-01`))
+    .returns<LedgerRow[]>();
   if (error) console.error("loadLedger failed", error);
   return data ?? [];
+}
+
+/** The years with events, from the first one this person can see to now. */
+export async function loadPointYears(now: Date): Promise<number[]> {
+  const supabase = await createClient();
+  const thisYear = Number(siteDay(now).slice(0, 4));
+  const { data } = await supabase
+    .from("events")
+    .select("starts_at")
+    .order("starts_at")
+    .limit(1)
+    .maybeSingle<{ starts_at: string }>();
+  const first = data ? Math.min(Number(siteDay(new Date(data.starts_at)).slice(0, 4)), thisYear) : thisYear;
+  return Array.from({ length: thisYear - first + 1 }, (_, i) => thisYear - i);
 }
 
 export async function loadPointValues(): Promise<PointValue[]> {

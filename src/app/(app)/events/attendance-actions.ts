@@ -27,12 +27,31 @@ export async function checkIn(eventId: string, memberId: string, attended: boole
   await requireMember();
   if (!isUuid(eventId) || !isUuid(memberId)) return { error: "Couldn't check in." };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("event_check_ins")
-    .upsert({ event_id: eventId, member_id: memberId, attended }, { onConflict: "event_id,member_id" });
+  // Not an upsert: that would also set event_id and member_id on a conflict,
+  // and only "attended" can be changed (the migration's column grants), so
+  // the database refuses the whole thing. Change it if it's there, otherwise
+  // add it; if a double tap added it in between, change it after all.
+  const update = () =>
+    supabase
+      .from("event_check_ins")
+      .update({ attended })
+      .eq("event_id", eventId)
+      .eq("member_id", memberId)
+      .select("member_id");
+
+  let { data, error } = await update();
+  if (!error && !data?.length) {
+    ({ error } = await supabase
+      .from("event_check_ins")
+      .insert({ event_id: eventId, member_id: memberId, attended }));
+    if (error?.code === "23505") ({ data, error } = await update());
+  }
   if (error) {
     console.error("checkIn failed", error);
-    if (error.code === "42501") return { error: "Check-in for this is closed." };
+    // Row-level security turns it down when check-in has closed.
+    if (error.code === "42501" && error.message.includes("row-level security")) {
+      return { error: "Check-in for this is closed." };
+    }
     return { error: "Couldn't check in. Try again." };
   }
   refresh();
