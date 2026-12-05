@@ -17,12 +17,13 @@ export type PushSettings = {
   push_chat_events: boolean;
   push_chat_everyone: boolean;
   push_carpools: boolean;
+  push_rsvps: boolean;
 };
 
 export type NotificationSettings = EmailSettings & PushSettings;
 
 export const SETTINGS_COLUMNS =
-  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone, push_carpools";
+  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone, push_carpools, push_rsvps";
 
 /** What someone gets before they've touched the settings. */
 export const DEFAULT_SETTINGS: NotificationSettings = {
@@ -36,6 +37,7 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   push_chat_events: true,
   push_chat_everyone: false,
   push_carpools: true,
+  push_rsvps: true,
 };
 
 export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: string }[] = [
@@ -47,6 +49,11 @@ export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: 
 export const PUSH_CHOICES: { name: keyof PushSettings; label: string; hint?: string }[] = [
   { name: "push_new_events", label: "New events" },
   { name: "push_event_changes", label: "Changes and cancellations", hint: "Events you said I'm in or Maybe to" },
+  {
+    name: "push_rsvps",
+    label: "Answers on events you made",
+    hint: "Someone says I'm in, Maybe or Can't make it, or changes their answer",
+  },
   {
     name: "push_reminders",
     label: "Reminder the morning before",
@@ -79,5 +86,6 @@ export function parsePushSettings(formData: FormData): PushSettings {
     push_chat_events: on("push_chat_events"),
     push_chat_everyone: on("push_chat_everyone"),
     push_carpools: on("push_carpools"),
+    push_rsvps: on("push_rsvps"),
   };
 }

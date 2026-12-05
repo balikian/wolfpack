@@ -6,7 +6,7 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
 import { localInputToIso } from "@/lib/time";
-import { notifyCarpool, type CarpoolChange } from "@/lib/notify";
+import { notifyCarpool, notifyRsvp, type CarpoolChange } from "@/lib/notify";
 import { BRING_ITEM_MAX, CAR_MAX_SEATS, CAR_NOTE_MAX, CAR_PLACE_MAX } from "@/lib/event-extras";
 
 // Carpools and bring lists. Every write runs as the signed-in person, so
@@ -35,9 +35,12 @@ function tell(change: CarpoolChange, actorId: string) {
 
 /** Sorting out a ride counts as going, unless they've already answered. */
 async function markGoing(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, memberId: string) {
-  await supabase
+  // Only a new answer comes back (ignoreDuplicates); tell the event's maker.
+  const { data } = await supabase
     .from("event_rsvps")
-    .upsert({ event_id: eventId, member_id: memberId, status: "going" }, { onConflict: "event_id,member_id", ignoreDuplicates: true });
+    .upsert({ event_id: eventId, member_id: memberId, status: "going" }, { onConflict: "event_id,member_id", ignoreDuplicates: true })
+    .select("member_id");
+  if (data?.length) after(() => notifyRsvp(eventId, memberId, "going"));
 }
 
 type CarFields = { seats: number; leaving_from: string | null; leaving_at: string | null; note: string | null };

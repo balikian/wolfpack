@@ -7,7 +7,7 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
 import { EVENT_COLUMNS, parseEventForm, type EventRow, type RsvpStatus } from "@/lib/events";
-import { notifyEventCancelled, notifyEventChanged, notifyNewEvent } from "@/lib/notify";
+import { notifyEventCancelled, notifyEventChanged, notifyNewEvent, notifyRsvp } from "@/lib/notify";
 import { emptyPhotoTrashLater } from "@/lib/photos";
 
 // Every write runs as the signed-in person, so row-level security decides:
@@ -145,6 +145,13 @@ export async function setRsvp(eventId: string, status: RsvpStatus): Promise<Form
   }
 
   const supabase = await createClient();
+  // The answer before, so the event's maker hears only about a real change.
+  const { data: before } = await supabase
+    .from("event_rsvps")
+    .select("status")
+    .eq("event_id", eventId)
+    .eq("member_id", me.id)
+    .maybeSingle<{ status: RsvpStatus }>();
   const { error } = await supabase
     .from("event_rsvps")
     .upsert(
@@ -158,6 +165,7 @@ export async function setRsvp(eventId: string, status: RsvpStatus): Promise<Form
     return { error: "Couldn't save your answer." };
   }
 
+  if (before?.status !== status) after(() => notifyRsvp(eventId, me.id, status));
   refresh();
   return { error: null };
 }

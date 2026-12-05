@@ -61,6 +61,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Phone-friendly polish
 - [x] Attendance check-in (open from the start until 48 hours after an event ends; RSVPs settle at the start), with a Basecamp prompt and a push the morning after
 - [x] Points and leaderboard, with circle events hidden from people outside the circle; chefs and sous chefs per night at campouts, hosts at parties and get-togethers
+- [x] Answers on your events: a push to an event's maker when someone answers or changes their answer (on by default), and "who's seen it" on the event page for its maker
 - [ ] Trip reports
 - [ ] Chat extras: loading older messages, photos in chat (unread markers came with unread dots)
 

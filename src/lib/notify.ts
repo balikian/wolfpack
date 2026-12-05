@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml, notificationsLive, sendNotificationEmails, type Email } from "@/lib/email";
-import { EVENT_COLUMNS, EVENT_KINDS, eventEndMs, type EventRow } from "@/lib/events";
+import { EVENT_COLUMNS, EVENT_KINDS, eventEndMs, type EventRow, type RsvpStatus } from "@/lib/events";
 import { fullName } from "@/lib/names";
 import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
 import { clip, sendPush } from "@/lib/push";
@@ -696,5 +696,46 @@ export async function notifyCarpool(change: CarpoolChange, actorId: string): Pro
     );
   } catch (err) {
     console.error("notifyCarpool failed", err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Answers: push only, to the person who made the event
+// ---------------------------------------------------------------------------
+
+const ANSWER_WORDS: Record<RsvpStatus, string> = { going: "is in", maybe: "says maybe", no: "can't make it" };
+
+/**
+ * "Air Wolf is in": to the event's maker when someone answers or changes
+ * their answer, if they have answer notifications on (on unless turned
+ * off). Each person's latest answer replaces their earlier one on a phone.
+ */
+export async function notifyRsvp(eventId: string, memberId: string, status: RsvpStatus): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const [{ data: e }, { data: answers }, people] = await Promise.all([
+      admin.from("events").select("title, created_by").eq("id", eventId).maybeSingle<{ title: string; created_by: string }>(),
+      admin.from("event_rsvps").select("status").eq("event_id", eventId).returns<{ status: RsvpStatus }[]>(),
+      loadPeople(admin),
+    ]);
+    if (!e || e.created_by === memberId || !people.get(e.created_by)?.settings.push_rsvps) return;
+
+    const count = (s: RsvpStatus) => (answers ?? []).filter((a) => a.status === s).length;
+    const tally = [`${count("going")} in`, count("maybe") && `${count("maybe")} maybe`, count("no") && `${count("no")} can't`]
+      .filter(Boolean)
+      .join(", ");
+    await sendPush([
+      {
+        memberId: e.created_by,
+        message: {
+          title: `${people.get(memberId)?.short ?? "Someone"} ${ANSWER_WORDS[status]}`,
+          body: clip(`${e.title} · ${tally}`),
+          url: `/events/${eventId}`,
+          tag: `rsvp-${eventId}-${memberId}`,
+        },
+      },
+    ]);
+  } catch (err) {
+    console.error("notifyRsvp failed", err);
   }
 }

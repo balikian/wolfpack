@@ -95,6 +95,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     attendance,
     pointValues,
     { data: circleMembers },
+    { data: viewers },
   ] = await Promise.all([
     supabase
       .from("event_rsvps")
@@ -118,6 +119,13 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     // Who can be named chef or host on a circle's event: its members.
     event.circle_id
       ? supabase.from("circle_members").select("member_id").eq("circle_id", event.circle_id).returns<{ member_id: string }[]>()
+      : Promise.resolve({ data: null }),
+    // Who has opened it: only for the person who made it (event_viewers).
+    event.created_by === me.id
+      ? supabase.rpc("event_viewers", { event: id }).then(({ data, error }) => {
+          if (error) console.error("event_viewers failed", error);
+          return { data: (data ?? []) as Viewer[] };
+        })
       : Promise.resolve({ data: null }),
   ]);
 
@@ -279,6 +287,16 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           <Faces label="Going" people={going} />
           {maybe.length > 0 && <Faces label="Maybe" people={maybe} />}
           {cant.length > 0 && <PeopleLine label="Can't go" names={cant.map((p) => p.name)} />}
+          {viewers && (
+            <PeopleLine
+              label="Seen it, no answer yet"
+              names={viewers
+                .filter((v) => !answers.some((a) => a.member_id === v.member_id))
+                .flatMap((v) => nameOf.get(v.member_id) ?? [])
+                .sort((a, b) => a.localeCompare(b))}
+              empty="nobody"
+            />
+          )}
         </section>
       ) : (
         <WhoWasThere
@@ -293,6 +311,8 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           meId={me.id}
         />
       )}
+
+      {viewers && <SeenBy viewers={viewers} nameOf={nameOf} now={now} />}
 
       {crewType && (
         <Crew
@@ -447,6 +467,8 @@ function Place({
 
 type Person = { id: string; name: string; realName: string; avatar: string | null };
 
+type Viewer = { member_id: string; seen_at: string };
+
 /** Going and Maybe: each person's photo with their name. */
 function Faces({ label, people }: { label: string; people: Person[] }) {
   return (
@@ -541,13 +563,49 @@ function WhoWasThere({
   );
 }
 
-function PeopleLine({ label, names }: { label: string; names: string[] }) {
+function PeopleLine({ label, names, empty = "nobody yet" }: { label: string; names: string[]; empty?: string }) {
   return (
     <p>
       <span className="font-semibold">
         {label} ({names.length}):
       </span>{" "}
-      {names.length ? names.join(", ") : <span className="text-muted">nobody yet</span>}
+      {names.length ? names.join(", ") : <span className="text-muted">{empty}</span>}
     </p>
+  );
+}
+
+/**
+ * For the person who made the event: who has opened it, and when they last
+ * did. Folded away; the unread dots keep only the latest visit, from Dec 4.
+ */
+function SeenBy({
+  viewers,
+  nameOf,
+  now,
+}: {
+  viewers: Viewer[];
+  nameOf: Map<string, string>;
+  now: Date;
+}) {
+  const rows = viewers.filter((v) => nameOf.has(v.member_id));
+  return (
+    <details className="rounded-md border border-line bg-card px-3 py-2">
+      <summary className="cursor-pointer font-semibold">Who&apos;s seen it ({rows.length})</summary>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">Nobody has opened it yet.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-1 text-sm">
+          {rows.map((v) => (
+            <li key={v.member_id} className="flex justify-between gap-3">
+              <span className="min-w-0 truncate">{nameOf.get(v.member_id)}</span>
+              <span className="shrink-0 text-muted">
+                {formatDay(v.seen_at, now)} · {formatTime(v.seen_at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-xs text-muted">Only you can see this, because you made the event. It shows the last time each person opened it.</p>
+    </details>
   );
 }
