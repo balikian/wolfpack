@@ -16,12 +16,13 @@ export type PushSettings = {
   push_chat_circles: boolean;
   push_chat_events: boolean;
   push_chat_everyone: boolean;
+  push_carpools: boolean;
 };
 
 export type NotificationSettings = EmailSettings & PushSettings;
 
 export const SETTINGS_COLUMNS =
-  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone";
+  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone, push_carpools";
 
 /** What someone gets before they've touched the settings. */
 export const DEFAULT_SETTINGS: NotificationSettings = {
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   push_chat_circles: true,
   push_chat_events: true,
   push_chat_everyone: false,
+  push_carpools: true,
 };
 
 export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: string }[] = [
@@ -49,6 +51,7 @@ export const PUSH_CHOICES: { name: keyof PushSettings; label: string; hint?: str
   { name: "push_chat_circles", label: "Chat in your circles" },
   { name: "push_chat_events", label: "Chat in events you're going to" },
   { name: "push_chat_everyone", label: "Pack chat", hint: "The room for everyone; it can get busy" },
+  { name: "push_carpools", label: "Carpools", hint: "Someone takes or gives up a seat in your car, or your ride changes" },
 ];
 
 /** Reads the Profile email form. */
@@ -71,5 +74,6 @@ export function parsePushSettings(formData: FormData): PushSettings {
     push_chat_circles: on("push_chat_circles"),
     push_chat_events: on("push_chat_events"),
     push_chat_everyone: on("push_chat_everyone"),
+    push_carpools: on("push_carpools"),
   };
 }

@@ -56,7 +56,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Email notifications: new events (each, or a Monday roundup), changes and cancellations for people going, day-before reminders, and per-member choices on Profile
 - [x] Push notifications on phones (iPhone home screen app, Android, desktop browsers): events like the emails, plus chat in your circles and events you're going to; Pack chat off by default; per-member choices and a test button on Profile
 - [x] Unread dots: a marker on circles, events and chats with something new since you last looked (new or edited events, others' chat messages, and answers on events you made; on the Events, Chat and More/Circles links too)
-- [ ] Carpools and bring lists
+- [x] Carpools and bring lists: carpools on hikes, fishing, mushroom hunts, camping and "other" events (not parties or get-togethers), bring lists on every event; drivers offer seats, others take them, a need-a-ride list, phone notifications for the people in a car; anyone adds to the bring list and claims items
 - [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
 - [ ] Phone-friendly polish
 - [ ] Attendance check-in (open until 48 hours after an event ends)

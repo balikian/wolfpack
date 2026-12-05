@@ -532,3 +532,104 @@ export async function notifyChatMessage(m: ChatMessage, authorId: string): Promi
     console.error("notifyChatMessage failed", err);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Carpools: push only, to the people in the car
+// ---------------------------------------------------------------------------
+
+export type CarpoolChange =
+  /** Someone took a seat: tell the driver. */
+  | { kind: "seat-taken"; carId: string; riderId: string }
+  /** Someone gave up their seat: tell the driver. */
+  | { kind: "seat-given-up"; carId: string; riderId: string }
+  /** The driver (or an admin) took someone out: tell them. */
+  | { kind: "rider-removed"; eventId: string; driverId: string; riderId: string }
+  /** The car is off: tell its riders. */
+  | { kind: "car-cancelled"; eventId: string; driverId: string; riderIds: string[] }
+  /** Where or when it leaves changed: tell its riders. */
+  | { kind: "car-changed"; carId: string };
+
+type CarInfo = {
+  event_id: string;
+  driver_id: string;
+  seats: number;
+  leaving_from: string | null;
+  leaving_at: string | null;
+};
+
+/**
+ * Pushes a carpool change to whoever it affects, if they have carpool
+ * notifications on (they're on unless turned off). The person who made the
+ * change isn't told. Notifications about one event's rides replace each
+ * other on a phone.
+ */
+export async function notifyCarpool(change: CarpoolChange, actorId: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const people = await loadPeople(admin);
+    const actor = people.get(actorId)?.short ?? "Someone";
+
+    let eventId: string;
+    let to: string[];
+    let title: string;
+    let body: string;
+
+    const loadCar = async (carId: string) => {
+      const [{ data: car }, { data: riders }] = await Promise.all([
+        admin
+          .from("event_cars")
+          .select("event_id, driver_id, seats, leaving_from, leaving_at")
+          .eq("id", carId)
+          .maybeSingle<CarInfo>(),
+        admin.from("event_car_riders").select("rider_id").eq("car_id", carId).returns<{ rider_id: string }[]>(),
+      ]);
+      return car ? { ...car, riders: (riders ?? []).map((r) => r.rider_id) } : null;
+    };
+
+    if (change.kind === "seat-taken" || change.kind === "seat-given-up") {
+      const car = await loadCar(change.carId);
+      if (!car) return;
+      eventId = car.event_id;
+      to = [car.driver_id];
+      const rider = people.get(change.riderId)?.short ?? "Someone";
+      title = change.kind === "seat-taken" ? `${rider} took a seat in your car` : `${rider} gave up their seat`;
+      body = `${car.riders.length} of ${car.seats} seats taken`;
+    } else if (change.kind === "car-changed") {
+      const car = await loadCar(change.carId);
+      if (!car) return;
+      eventId = car.event_id;
+      to = car.riders;
+      title = `${people.get(car.driver_id)?.short ?? "Your driver"} changed the plan`;
+      const when = car.leaving_at ? `${formatTime(car.leaving_at)} ${formatDay(car.leaving_at)}` : null;
+      body = [car.leaving_from && `Leaving from ${car.leaving_from}`, when && `at ${when}`].filter(Boolean).join(" ") || "Check the event for details";
+    } else {
+      eventId = change.eventId;
+      const driver = people.get(change.driverId)?.short ?? "Someone";
+      const byDriver = actorId === change.driverId;
+      if (change.kind === "rider-removed") {
+        to = [change.riderId];
+        title = byDriver ? `${driver} took you out of their car` : `${actor} took you out of ${driver}'s car`;
+      } else {
+        to = change.riderIds;
+        title = byDriver ? `${driver}'s car is off` : `${actor} called off ${driver}'s car`;
+      }
+      body = "You're on the need-a-ride list.";
+    }
+
+    const { data: event } = await admin.from("events").select("title").eq("id", eventId).maybeSingle<{ title: string }>();
+    if (!event) return;
+    const message = {
+      title,
+      body: clip(`${event.title} · ${body}`),
+      url: `/events/${eventId}#rides`,
+      tag: `carpool-${eventId}`,
+    };
+    await sendPush(
+      [...new Set(to)]
+        .filter((id) => id !== actorId && people.get(id)?.settings.push_carpools)
+        .map((memberId) => ({ memberId, message })),
+    );
+  } catch (err) {
+    console.error("notifyCarpool failed", err);
+  }
+}

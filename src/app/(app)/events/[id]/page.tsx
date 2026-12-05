@@ -19,6 +19,9 @@ import { formatDay, formatTime, formatWhen, SITE_TIME_ZONE_LABEL } from "@/lib/t
 import { ActionButton } from "@/components/action-button";
 import { MapView, type MapPoint } from "@/components/map-view";
 import { RsvpButtons } from "./rsvp-buttons";
+import { Rides } from "./rides";
+import { BringList } from "./bring-list";
+import { loadEventExtras } from "@/lib/event-extras-server";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { MarkSeen } from "@/components/unread";
 import { PhotoGrid } from "@/components/photos/photo-grid";
@@ -74,7 +77,8 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     .maybeSingle<EventRow & { poster_photo_id: string | null }>();
   if (!event) notFound();
 
-  const [{ data: rsvps }, { data: members }, { data: circle }, chat, photos, space] = await Promise.all([
+  const { carpools: hasCarpools, bringList: hasBringList } = EVENT_KINDS[event.kind];
+  const [{ data: rsvps }, { data: members }, { data: circle }, chat, photos, space, extras] = await Promise.all([
     supabase
       .from("event_rsvps")
       .select("event_id, member_id, status")
@@ -91,9 +95,11 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     loadChat({ room: "event", eventId: id }),
     loadPhotos({ eventId: id }, me),
     loadPhotoSpace(),
+    hasCarpools || hasBringList ? loadEventExtras(id) : null,
   ]);
 
   const byId = new Map((members ?? []).map((m) => [m.id, m]));
+  const peopleById = chatPeople(members ?? []);
   const nameOf = new Map((members ?? []).map((m) => [m.id, fullName(m)]));
   const activeIds = new Set(
     (members ?? []).filter((m) => m.status === "active").map((m) => m.id),
@@ -233,6 +239,34 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         {cant.length > 0 && <PeopleLine label="Can't go" names={cant.map((p) => p.name)} />}
       </section>
 
+      {extras && (
+        <>
+          {/* Carpool notifications open #rides. */}
+          {hasCarpools && (
+            <Rides
+              eventId={event.id}
+              cars={extras.cars}
+              needRide={extras.needRide}
+              people={peopleById}
+              meId={me.id}
+              isAdmin={me.role === "admin"}
+              isOver={isOver}
+              now={now}
+            />
+          )}
+          {hasBringList && (
+            <BringList
+              eventId={event.id}
+              items={extras.items}
+              people={peopleById}
+              meId={me.id}
+              canEditEvent={canEdit}
+              isOver={isOver}
+            />
+          )}
+        </>
+      )}
+
       {/* The Photos page links to #photos. */}
       <section id="photos" className="flex scroll-mt-20 flex-col gap-2">
         <h2 className="label">Photos{photos.length > 0 && ` (${photos.length})`}</h2>
@@ -251,7 +285,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           target={{ room: "event", eventId: event.id }}
           initial={chat.messages}
           more={chat.more}
-          people={chatPeople(members ?? [])}
+          people={peopleById}
           meId={me.id}
           isAdmin={me.role === "admin"}
           nowIso={now.toISOString()}

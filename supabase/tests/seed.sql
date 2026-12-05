@@ -50,3 +50,11 @@ insert into public.photos (album_id, event_id, uploaded_by, path, thumb_path, wi
   (null, '55555555-5555-4555-8555-555555555555', '22222222-2222-4222-8222-222222222222',
    '22222222-2222-4222-8222-222222222222/88888888-8888-4888-8888-888888888888.jpg',
    '22222222-2222-4222-8222-222222222222/88888888-8888-4888-8888-888888888888-thumb.jpg', 1536, 2048);
+-- A carpool and a bring list on the real hike.
+insert into public.event_cars (id, event_id, driver_id, seats, leaving_from) values
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', 3, 'Real park and ride');
+insert into public.event_car_riders (car_id, rider_id) values
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '22222222-2222-4222-8222-222222222222');
+insert into public.event_bring_items (event_id, added_by, name, claimed_by) values
+  ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', 'Real bear spray', '22222222-2222-4222-8222-222222222222'),
+  ('55555555-5555-4555-8555-555555555555', '22222222-2222-4222-8222-222222222222', 'Real trail snacks', null);
