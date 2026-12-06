@@ -16,11 +16,13 @@ export function GuestEvent({
   now,
   answer,
   bring,
+  footer,
 }: {
   view: GuestEventView;
   now: Date;
   answer: React.ReactNode;
   bring: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   const { event } = view;
   const kind = EVENT_KINDS[event.kind];
@@ -112,6 +114,8 @@ export function GuestEvent({
       </section>
 
       {view.hasBringList && bring}
+
+      {footer}
 
       <p className="text-xs text-muted">
         The Wolfpack is a private group of friends. This page shows just this event, to people who have the link.

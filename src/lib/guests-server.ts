@@ -14,13 +14,15 @@ export type GuestRow = {
   event_id: string;
   name: string;
   email: string;
-  status: RsvpStatus;
+  /** null: invited, no answer yet. */
+  status: RsvpStatus | null;
   extra: number;
   link_sent_at: string | null;
   token: string;
+  unsubscribed: boolean;
 };
 
-const GUEST_COLUMNS = "id, event_id, name, email, status, extra, link_sent_at, token";
+const GUEST_COLUMNS = "id, event_id, name, email, status, extra, link_sent_at, token, unsubscribed";
 
 /** The event a share link is for, or null if the link is off or made up. */
 export async function findShare(token: string): Promise<{ eventId: string } | null> {
@@ -94,7 +96,7 @@ export async function loadGuestView(eventId: string, meGuestId: string | null): 
       .select("id, name, status, extra")
       .eq("event_id", eventId)
       .order("created_at")
-      .returns<{ id: string; name: string; status: RsvpStatus; extra: number }[]>(),
+      .returns<{ id: string; name: string; status: RsvpStatus | null; extra: number }[]>(),
     admin
       .from("event_bring_items")
       .select("id, name, claimed_by, claimed_by_guest, added_by_guest")

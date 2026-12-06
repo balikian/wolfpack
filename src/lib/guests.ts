@@ -4,7 +4,8 @@
 
 import type { RsvpStatus } from "@/lib/events";
 
-export type Guest = { id: string; name: string; status: RsvpStatus; extra: number };
+/** status null: invited by email, no answer yet. */
+export type Guest = { id: string; name: string; status: RsvpStatus | null; extra: number };
 
 export const GUEST_NAME_MAX = 60;
 export const GUEST_EXTRA_MAX = 10;

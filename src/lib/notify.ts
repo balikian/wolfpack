@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { escapeHtml, notificationsLive, sendNotificationEmails, type Email } from "@/lib/email";
+import { INVITES_ADDRESS, escapeHtml, fromName, notificationsLive, sendNotificationEmails, type Email } from "@/lib/email";
 import { EVENT_COLUMNS, EVENT_KINDS, eventEndMs, type EventRow, type RsvpStatus } from "@/lib/events";
 import { fullName } from "@/lib/names";
 import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
@@ -128,10 +128,11 @@ function layout(opts: {
   extra?: string | null;
   link?: { href: string; label: string };
   sections?: { title: string; items: { title: string; when: string; href: string }[] }[];
-  /** Replaces the members' footer (guests have no settings page). */
-  footer?: string;
+  /** For guests: why they're getting it, and their link for stopping these emails. */
+  guest?: { token: string | null; reason: string };
 }): Email {
   const settings = `${siteUrl()}/profile#emails`;
+  const stop = opts.guest?.token ? `${siteUrl()}/g/${opts.guest.token}/stop` : null;
   const lines = opts.lines ?? [];
   const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1f1a;max-width:560px">
 <p>${escapeHtml(opts.intro)}</p>
@@ -139,7 +140,7 @@ ${lines.length ? `<table style="border-collapse:collapse;margin:8px 0">${lines.m
 ${opts.extra ? `<p style="white-space:pre-line">${escapeHtml(opts.extra)}</p>` : ""}
 ${(opts.sections ?? []).map((s) => `<h3 style="margin:20px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#5b6157">${escapeHtml(s.title)}</h3><ul style="padding-left:20px;margin:0">${s.items.map((i) => `<li style="margin:4px 0"><a href="${i.href}" style="color:#1e3a2b;font-weight:600">${escapeHtml(i.title)}</a><br><span style="color:#5b6157">${escapeHtml(i.when)}</span></li>`).join("")}</ul>`).join("")}
 ${opts.link ? `<p style="margin:20px 0"><a href="${opts.link.href}" style="display:inline-block;background:#d9541a;color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:6px">${escapeHtml(opts.link.label)}</a></p>` : ""}
-<p style="margin-top:28px;font-size:13px;color:#5b6157">${opts.footer ? escapeHtml(opts.footer) : `You're getting this because you're in the Wolfpack. <a href="${settings}" style="color:#5b6157">Choose which emails you get</a>.`}</p>
+<p style="margin-top:28px;font-size:13px;color:#5b6157">${opts.guest ? `${escapeHtml(opts.guest.reason)}${stop ? ` <a href="${stop}" style="color:#5b6157">Stop these emails</a>.` : ""}` : `You're getting this because you're in the Wolfpack. <a href="${settings}" style="color:#5b6157">Choose which emails you get</a>.`}</p>
 </div>`;
 
   const text = [
@@ -150,10 +151,17 @@ ${opts.link ? `<p style="margin:20px 0"><a href="${opts.link.href}" style="displ
     ...(opts.sections ?? []).flatMap((s) => ["", s.title.toUpperCase(), ...s.items.map((i) => `- ${i.title}, ${i.when}\n  ${i.href}`)]),
     ...(opts.link ? ["", `${opts.link.label}: ${opts.link.href}`] : []),
     "",
-    opts.footer ?? `Choose which emails you get: ${settings}`,
+    opts.guest ? `${opts.guest.reason}${stop ? `
+Stop these emails: ${stop}` : ""}` : `Choose which emails you get: ${settings}`,
   ].join("\n");
 
-  return { to: opts.to, subject: opts.subject, html, text };
+  return {
+    to: opts.to,
+    subject: opts.subject,
+    html,
+    text,
+    ...(opts.guest?.token ? { unsubscribeUrl: `${siteUrl()}/g/${opts.guest.token}/unsubscribe` } : {}),
+  };
 }
 
 function kindWord(e: EventRow): string {
@@ -284,7 +292,7 @@ export async function notifyEventChanged(before: EventRow, after: EventRow, acto
           link: { href, label: "See the event" },
         }),
       );
-    await Promise.all([sendNotificationEmails(emails), sendPush(pushes)]);
+    await Promise.all([sendNotificationEmails(emails), sendPush(pushes), emailGuestsChanged(admin, after, changes, who)]);
   } catch (err) {
     console.error("notifyEventChanged failed", err);
   }
@@ -298,9 +306,10 @@ export async function notifyEventCancelled(
   e: EventRow,
   rsvpMemberIds: string[],
   actorId: string,
+  guests: GuestContact[] = [],
 ): Promise<void> {
   try {
-    if (rsvpMemberIds.length === 0) return;
+    if (rsvpMemberIds.length === 0 && guests.length === 0) return;
     const admin = createAdminClient();
     const people = await loadPeople(admin);
     const who = people.get(actorId)?.name ?? "Someone";
@@ -330,6 +339,19 @@ export async function notifyEventCancelled(
           link: { href: `${siteUrl()}/events`, label: "See other events" },
         }),
       );
+    // Guests have no event page left to visit.
+    for (const g of guests) {
+      emails.push(
+        layout({
+          to: g.email,
+          subject: `Cancelled: ${e.title} · ${formatDay(e.starts_at)}`,
+          intro: `${who.split(" ")[0]} cancelled ${e.title}. It's off.`,
+          lines: [{ label: "Was", value: formatWhen(e.starts_at, e.ends_at) }],
+          // No stop link: the guest list went with the event.
+          guest: { token: null, reason: GUEST_REASON(e.title) },
+        }),
+      );
+    }
     await Promise.all([sendNotificationEmails(emails), sendPush(pushes)]);
   } catch (err) {
     console.error("notifyEventCancelled failed", err);
@@ -428,6 +450,7 @@ export async function sendDailyEmails(now = new Date()): Promise<DailyResult> {
         }),
       );
     result.reminders += await sendNotificationEmails(emails);
+    result.reminders += await remindGuests(admin, e);
   }
 
   // The Monday roundup, for people who chose it instead of an email each.
@@ -774,8 +797,8 @@ export async function sendGuestLink(guestId: string, why: "new" | "again"): Prom
       .eq("id", guestId)
       .or(`link_sent_at.is.null,link_sent_at.lt.${since}`)
       .select("event_id, name, email, status, extra, token")
-      .maybeSingle<{ event_id: string; name: string; email: string; status: RsvpStatus; extra: number; token: string }>();
-    if (!g) return false;
+      .maybeSingle<{ event_id: string; name: string; email: string; status: RsvpStatus | null; extra: number; token: string }>();
+    if (!g || !(await emailable(admin, guestId))) return false;
     const { data: e } = await admin.from("events").select(EVENT_COLUMNS).eq("id", g.event_id).maybeSingle<EventRow>();
     if (!e) return false;
 
@@ -791,8 +814,10 @@ export async function sendGuestLink(guestId: string, why: "new" | "again"): Prom
           : `Here's your link for ${e.title}, to change your answer or sign up to bring something. Someone typed your email on the event's page; if it wasn't you, you can ignore this.`,
       lines: eventLines(e, null),
       link: { href: `${siteUrl()}/g/${g.token}`, label: "Your page for this event" },
-      footer:
-        "You're getting this because your email was used to answer on the Wolfpack's page for this event. Keep it: the button is your way back.",
+      guest: {
+        token: g.token,
+        reason: "You're getting this because your email was used to answer on the Wolfpack's page for this event. Keep it: the button is your way back.",
+      },
     });
     await sendNotificationEmails([email]);
     return true;
@@ -800,4 +825,169 @@ export async function sendGuestLink(guestId: string, why: "new" | "again"): Prom
     console.error("sendGuestLink failed", err);
     return false;
   }
+}
+
+/** May this guest get emails (not stopped for the event, not opted out of everything)? */
+async function emailable(admin: Admin, guestId: string): Promise<boolean> {
+  const { data, error } = await admin.rpc("guest_emailable", { guest: guestId });
+  if (error) throw new Error(`guest_emailable failed: ${error.message}`);
+  return data === true;
+}
+
+type GuestContact = { id: string; name: string; email: string; token: string };
+
+/** An event's guests with these answers who still take emails. */
+async function guestsToEmail(admin: Admin, eventId: string, statuses: RsvpStatus[]): Promise<GuestContact[]> {
+  const { data, error } = await admin
+    .from("event_guests")
+    .select("id, name, email, token")
+    .eq("event_id", eventId)
+    .eq("unsubscribed", false)
+    .in("status", statuses)
+    .returns<GuestContact[]>();
+  if (error) throw new Error(`guestsToEmail failed: ${error.message}`);
+  return withoutOptOuts(admin, data ?? []);
+}
+
+async function withoutOptOuts<T extends { email: string }>(admin: Admin, list: T[]): Promise<T[]> {
+  if (list.length === 0) return list;
+  const { data, error } = await admin
+    .from("email_opt_outs")
+    .select("email")
+    .in("email", [...new Set(list.map((g) => g.email))])
+    .returns<{ email: string }[]>();
+  if (error) throw new Error(`opt-outs failed: ${error.message}`);
+  const out = new Set((data ?? []).map((o) => o.email));
+  return list.filter((g) => !out.has(g.email));
+}
+
+const GUEST_REASON = (title: string) => `You're getting this because you're on the guest list for ${title}.`;
+
+/**
+ * Email invites from a member: "Scott Balikian via Wolfpack", replies to
+ * Scott's own address, each with the guest's own link. Someone already
+ * emailed in the last 10 minutes isn't emailed again. Returns how many went
+ * (or would have, off the live site).
+ */
+export async function sendInvites(eventId: string, inviterId: string, guestIds: string[], note: string | null): Promise<number> {
+  try {
+    if (guestIds.length === 0) return 0;
+    const admin = createAdminClient();
+    const [{ data: e }, { data: inviter }, { data: user }] = await Promise.all([
+      admin.from("events").select(EVENT_COLUMNS).eq("id", eventId).maybeSingle<EventRow>(),
+      admin.from("members").select("display_name").eq("id", inviterId).maybeSingle<{ display_name: string }>(),
+      admin.auth.admin.getUserById(inviterId),
+    ]);
+    if (!e || !inviter) return 0;
+
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { data: claimed, error } = await admin
+      .from("event_guests")
+      .update({ link_sent_at: new Date().toISOString() })
+      .in("id", guestIds)
+      .eq("event_id", eventId)
+      .eq("unsubscribed", false)
+      .or(`link_sent_at.is.null,link_sent_at.lt.${since}`)
+      .select("id, name, email, token")
+      .returns<GuestContact[]>();
+    if (error) throw new Error(`claiming invites failed: ${error.message}`);
+    const guests = await withoutOptOuts(admin, claimed ?? []);
+
+    const name = fromName(inviter.display_name);
+    const first = name.split(" ")[0];
+    const replyTo = user.user?.email ?? undefined;
+    const emails = guests.map((g) => ({
+      ...layout({
+        to: g.email,
+        subject: `${first} invited you: ${e.title} · ${formatDay(e.starts_at)}`,
+        intro: `Hi ${g.name.split(" ")[0]}, ${name} invited you to ${e.title}.`,
+        lines: eventLines(e, null),
+        extra: note ? `${note}\n– ${first}` : excerpt(e.description),
+        link: { href: `${siteUrl()}/g/${g.token}`, label: "See it and RSVP" },
+        guest: {
+          token: g.token,
+          reason: `${name} invited you through the Wolfpack, a group of friends who plan things together. Replying to this email reaches ${first}.`,
+        },
+      }),
+      from: `"${name} via Wolfpack" <${INVITES_ADDRESS}>`,
+      replyTo,
+    }));
+    await sendNotificationEmails(emails);
+    return emails.length;
+  } catch (err) {
+    console.error("sendInvites failed", err);
+    return 0;
+  }
+}
+
+/** Guests who said I'm in or Maybe hear about changes to the time, place or meetup. */
+async function emailGuestsChanged(admin: Admin, after: EventRow, changes: Line[], who: string): Promise<void> {
+  const guests = await guestsToEmail(admin, after.id, ["going", "maybe"]);
+  await sendNotificationEmails(
+    guests.map((g) =>
+      layout({
+        to: g.email,
+        subject: `Changed: ${after.title} · ${formatDay(after.starts_at)}`,
+        intro: `${who.split(" ")[0]} changed ${after.title}. Here's what's different:`,
+        lines: changes,
+        link: { href: `${siteUrl()}/g/${g.token}`, label: "See the event" },
+        guest: { token: g.token, reason: GUEST_REASON(after.title) },
+      }),
+    ),
+  );
+}
+
+/**
+ * Before an event is deleted: its guests who said I'm in or Maybe, or who
+ * were invited and haven't answered, who still take emails. Read before
+ * deleting, since they go with it.
+ */
+export async function guestsForCancel(eventId: string): Promise<GuestContact[]> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("event_guests")
+      .select("id, name, email, token, status")
+      .eq("event_id", eventId)
+      .eq("unsubscribed", false)
+      .or("status.is.null,status.in.(going,maybe)")
+      .returns<(GuestContact & { status: RsvpStatus | null })[]>();
+    if (error) throw new Error(error.message);
+    return withoutOptOuts(admin, data ?? []);
+  } catch (err) {
+    console.error("guestsForCancel failed", err);
+    return [];
+  }
+}
+
+/** Guests' reminders for an event tomorrow: those who said I'm in, once each. */
+async function remindGuests(admin: Admin, e: EventRow): Promise<number> {
+  let guests = await guestsToEmail(admin, e.id, ["going"]);
+  if (notificationsLive()) {
+    // Mark them first, so a job that runs twice reminds each guest once.
+    // (Off the live site nothing is really sent, so nothing is marked.)
+    const { data, error } = await admin
+      .from("event_guests")
+      .update({ reminded_at: new Date().toISOString() })
+      .in("id", guests.map((g) => g.id))
+      .is("reminded_at", null)
+      .select("id")
+      .returns<{ id: string }[]>();
+    if (error) throw new Error(`guest reminders failed: ${error.message}`);
+    const marked = new Set((data ?? []).map((r) => r.id));
+    guests = guests.filter((g) => marked.has(g.id));
+  }
+  const when = formatTime(e.meetup_at ?? e.starts_at);
+  return sendNotificationEmails(
+    guests.map((g) =>
+      layout({
+        to: g.email,
+        subject: `Tomorrow: ${e.title} at ${when}`,
+        intro: `Reminder: you're in for ${e.title} tomorrow.`,
+        lines: eventLines(e, null),
+        link: { href: `${siteUrl()}/g/${g.token}`, label: "See the event" },
+        guest: { token: g.token, reason: GUEST_REASON(e.title) },
+      }),
+    ),
+  );
 }

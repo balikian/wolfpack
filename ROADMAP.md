@@ -71,9 +71,9 @@ Any event (circles too) gets a public link, and members can email invites to peo
 
 - [x] Public share link on every event, with a Share button (part 1)
 - [x] Guest page: the event, RSVP with name and email, bring list; a confirmation email with their own link (part 1)
-- [ ] Email invites with a personal link (name and email filled in), from "<member> via Wolfpack"
-- [ ] Saved contacts for the next invite
-- [ ] Guest emails: changes, cancellation, day-before reminder, with unsubscribe (the confirmation came with part 1)
+- [x] Email invites with a personal link (name and email filled in), from "<member> via Wolfpack" (part 2)
+- [x] Saved contacts for the next invite (part 2)
+- [x] Guest emails: changes, cancellation, day-before reminder, with a stop link for one event or all Wolfpack emails (part 2)
 
 Answered Dec 5:
 

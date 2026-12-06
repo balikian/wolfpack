@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { eventEndMs } from "@/lib/events";
@@ -47,7 +48,14 @@ async function GuestContent({
   }
   const started = new Date(view.event.starts_at).getTime() <= now.getTime();
   const isOver = eventEndMs(view.event) < now.getTime();
-  const said = guest.status === "going" ? "You're in" : guest.status === "maybe" ? "You said maybe" : "You said you can't make it";
+  const said =
+    guest.status === null
+      ? "You're invited"
+      : guest.status === "going"
+        ? "You're in"
+        : guest.status === "maybe"
+          ? "You said maybe"
+          : "You said you can't make it";
 
   const answer = (
     <section className="flex flex-col gap-3 rounded-md border border-line bg-card p-3">
@@ -57,8 +65,10 @@ async function GuestContent({
         </p>
       )}
       <p>
+        {guest.status === null && <>Hi {guest.name}! </>}
         <span className="font-semibold">{said}</span>
-        {guest.status !== "no" && guest.extra > 0 && `, bringing ${guest.extra} more`}.
+        {guest.status !== null && guest.status !== "no" && guest.extra > 0 && `, bringing ${guest.extra} more`}.
+        {guest.status === null && !started && " Are you in?"}
       </p>
       {started ? (
         <p className="text-sm text-muted">It&apos;s started, so answers are closed.</p>
@@ -68,7 +78,7 @@ async function GuestContent({
           askWho={false}
           current={guest.status}
           currentExtra={guest.extra}
-          submitLabel="Save my answer"
+          submitLabel={guest.status === null ? "Send my answer" : "Save my answer"}
         />
       )}
     </section>
@@ -80,6 +90,20 @@ async function GuestContent({
       now={now}
       answer={answer}
       bring={<GuestBringList guestToken={token} items={view.items} isOver={isOver} />}
+      footer={
+        <p className="text-xs text-muted">
+          {guest.unsubscribed ? (
+            "You've stopped emails about this event."
+          ) : (
+            <>
+              Emails about this event go to {guest.email}.{" "}
+              <Link href={`/g/${token}/stop`} className="underline">
+                Stop them
+              </Link>
+            </>
+          )}
+        </p>
+      }
     />
   );
 }

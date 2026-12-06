@@ -7,7 +7,7 @@ import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
 import { EVENT_COLUMNS, parseEventForm, type EventRow, type RsvpStatus } from "@/lib/events";
-import { notifyEventCancelled, notifyEventChanged, notifyNewEvent, notifyRsvp } from "@/lib/notify";
+import { guestsForCancel, notifyEventCancelled, notifyEventChanged, notifyNewEvent, notifyRsvp } from "@/lib/notify";
 import { emptyPhotoTrashLater } from "@/lib/photos";
 
 // Every write runs as the signed-in person, so row-level security decides:
@@ -88,8 +88,8 @@ export async function deleteEvent(eventId: string): Promise<FormResult> {
   if (!isUuid(eventId)) return { error: "That event doesn't exist." };
 
   const supabase = await createClient();
-  // Who was coming, read now because the RSVPs are deleted with the event.
-  const [{ data: event }, { data: rsvps }] = await Promise.all([
+  // Who was coming, read now because the RSVPs and guests are deleted with the event.
+  const [{ data: event }, { data: rsvps }, guests] = await Promise.all([
     supabase.from("events").select(EVENT_COLUMNS).eq("id", eventId).maybeSingle<EventRow>(),
     supabase
       .from("event_rsvps")
@@ -97,6 +97,7 @@ export async function deleteEvent(eventId: string): Promise<FormResult> {
       .eq("event_id", eventId)
       .in("status", ["going", "maybe"])
       .returns<{ member_id: string }[]>(),
+    guestsForCancel(eventId),
   ]);
   const { data, error } = await supabase.from("events").delete().eq("id", eventId).select("id");
   if (error || !data?.length) return { error: "Couldn't delete the event." };
@@ -106,7 +107,7 @@ export async function deleteEvent(eventId: string): Promise<FormResult> {
   // Only events that hadn't happened yet count as cancelled.
   if (event && new Date(event.starts_at) > new Date()) {
     const ids = (rsvps ?? []).map((r) => r.member_id);
-    after(() => notifyEventCancelled(event, ids, me.id));
+    after(() => notifyEventCancelled(event, ids, me.id, guests));
   }
 
   redirect("/events");

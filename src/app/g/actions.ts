@@ -54,7 +54,7 @@ export async function answerFromShare(shareToken: string, _prev: GuestFormResult
     after(() => sendGuestLink(data.guest_id, "again"));
     return {
       error: null,
-      notice: `That email has already answered. We've emailed its link to ${email}, to change the answer from there.`,
+      notice: `That email is already on the guest list. We've emailed its own link to ${email}, to answer from there.`,
     };
   }
 
@@ -118,6 +118,18 @@ export async function guestAddItem(guestToken: string, _prev: Result, formData: 
 export async function guestRemoveItem(guestToken: string, itemId: string): Promise<Result> {
   const { error } = await createAdminClient().rpc("guest_remove_item", { guest: guestToken, item: itemId });
   if (error) return { error: explain(error, "Couldn't remove that. Try again.") };
+  refresh();
+  return { error: null };
+}
+
+/**
+ * A guest stops emails: about this event, or (everything) all Wolfpack
+ * emails to their address, which also keeps anyone from inviting it again.
+ */
+export async function stopGuestEmails(guestToken: string, everything: boolean): Promise<Result> {
+  if (!isLinkToken(guestToken)) return { error: "That link doesn't work." };
+  const { error } = await createAdminClient().rpc("guest_unsubscribe", { guest: guestToken, everything });
+  if (error) return { error: explain(error, "Couldn't save that. Try again.") };
   refresh();
   return { error: null };
 }

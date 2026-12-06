@@ -22,6 +22,7 @@ import { ActionButton } from "@/components/action-button";
 import { MapView, type MapPoint } from "@/components/map-view";
 import { Place } from "@/components/event-place";
 import { ShareLink } from "./share-link";
+import { InviteForm } from "./invite-form";
 import { removeGuest } from "../share-actions";
 import { withExtra, type Guest } from "@/lib/guests";
 import { RsvpButtons } from "./rsvp-buttons";
@@ -102,6 +103,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     { data: viewers },
     { data: share },
     { data: guestRows },
+    { data: contacts },
   ] = await Promise.all([
     supabase
       .from("event_rsvps")
@@ -140,6 +142,12 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
       .eq("event_id", id)
       .order("created_at")
       .returns<Guest[]>(),
+    // This member's own saved contacts, for inviting by email.
+    supabase
+      .from("member_contacts")
+      .select("email, name")
+      .order("name")
+      .returns<{ email: string; name: string }[]>(),
   ]);
   const guests = guestRows ?? [];
   const guestNames = new Map(guests.map((g) => [g.id, g.name]));
@@ -340,6 +348,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           circleName={circle?.name ?? null}
         />
       )}
+      {phase === "before" && <InviteForm eventId={event.id} contacts={contacts ?? []} />}
 
       {viewers && <SeenBy viewers={viewers} nameOf={nameOf} now={now} />}
 
@@ -452,18 +461,23 @@ function GuestLines({ guests, after = false }: { guests: Guest[]; after?: boolea
       .sort((a, b) => a.localeCompare(b));
   const going = names("going");
   const maybe = names("maybe");
+  const invited = guests
+    .filter((g) => g.status === null)
+    .map((g) => g.name)
+    .sort((a, b) => a.localeCompare(b));
   if (after) return going.length > 0 ? <PeopleLine label="Guests who said they'd come" names={going} /> : null;
   return (
     <>
       {going.length > 0 && <PeopleLine label="Guests going" names={going} />}
       {maybe.length > 0 && <PeopleLine label="Guests maybe" names={maybe} />}
+      {invited.length > 0 && <PeopleLine label="Invited, no answer yet" names={invited} />}
     </>
   );
 }
 
 /** For the event's maker or an admin: every guest, with a way to take one off. */
 function ManageGuests({ guests }: { guests: Guest[] }) {
-  const said = { going: "in", maybe: "maybe", no: "can't" } as const;
+  const said = (s: Guest["status"]) => (s === null ? "invited" : { going: "in", maybe: "maybe", no: "can't" }[s]);
   return (
     <details className="rounded-md border border-line bg-card px-3 py-2">
       <summary className="cursor-pointer font-semibold">Guest list ({guests.length})</summary>
@@ -471,7 +485,7 @@ function ManageGuests({ guests }: { guests: Guest[] }) {
         {guests.map((g) => (
           <li key={g.id} className="flex items-center justify-between gap-3">
             <span className="min-w-0">
-              {withExtra(g.name, g.extra)} <span className="text-muted">· {said[g.status]}</span>
+              {withExtra(g.name, g.extra)} <span className="text-muted">· {said(g.status)}</span>
             </span>
             <ActionButton
               action={removeGuest.bind(null, g.id)}
