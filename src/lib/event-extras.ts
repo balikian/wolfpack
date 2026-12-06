@@ -19,6 +19,9 @@ export type BringItem = {
   name: string;
   added_by: string | null;
   claimed_by: string | null;
+  /** Guests (event_sharing migration): who added it, who's bringing it. */
+  added_by_guest: string | null;
+  claimed_by_guest: string | null;
 };
 
 export type EventExtras = {

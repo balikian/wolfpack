@@ -3,7 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { devSwitcherEnabled } from "@/lib/dev";
 
 // Paths a signed-out visitor may load. Everything else redirects to /login.
-// /invite/<token> pages check their own token before showing anything.
+// /invite/<token>, /e/<token> and /g/<token> pages check their own token
+// before showing anything.
 // /api/cron/* is called by Vercel's scheduler with CRON_SECRET.
 // /dev/switch is added only when the local account switcher is on.
 const PUBLIC_PATHS = [
@@ -11,6 +12,9 @@ const PUBLIC_PATHS = [
   "/auth/callback",
   "/auth/confirm",
   "/invite",
+  // Event share links and guests' own links (event_sharing migration).
+  "/e",
+  "/g",
   // The daily email job checks its own secret.
   "/api/cron",
   ...(devSwitcherEnabled ? ["/dev/switch"] : []),

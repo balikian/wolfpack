@@ -40,7 +40,7 @@ async function markGoing(supabase: Awaited<ReturnType<typeof createClient>>, eve
     .from("event_rsvps")
     .upsert({ event_id: eventId, member_id: memberId, status: "going" }, { onConflict: "event_id,member_id", ignoreDuplicates: true })
     .select("member_id");
-  if (data?.length) after(() => notifyRsvp(eventId, memberId, "going"));
+  if (data?.length) after(() => notifyRsvp(eventId, { memberId }, "going"));
 }
 
 type CarFields = { seats: number; leaving_from: string | null; leaving_at: string | null; note: string | null };

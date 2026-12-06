@@ -65,6 +65,33 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Trip reports
 - [ ] Chat extras: loading older messages, photos in chat (unread markers came with unread dots)
 
+## Sharing events with outsiders (asked Dec 5)
+
+Any event (circles too) gets a public link, and members can email invites to people outside the Wolfpack. Outsiders ("guests") see the event, RSVP with their name and email, and use the bring list. Mainly for parties and get-togethers.
+
+- [x] Public share link on every event, with a Share button (part 1)
+- [x] Guest page: the event, RSVP with name and email, bring list; a confirmation email with their own link (part 1)
+- [ ] Email invites with a personal link (name and email filled in), from "<member> via Wolfpack"
+- [ ] Saved contacts for the next invite
+- [ ] Guest emails: changes, cancellation, day-before reminder, with unsubscribe (the confirmation came with part 1)
+
+Answered Dec 5:
+
+- Anyone who can see an event can share it (copy the link or send invites). The event's maker and admins can turn the link off or replace it.
+- Outsiders see first names only in who's coming ("Scott, Jay + 4 guests"): no last names, pack names or photos.
+- Saved contacts belong to the member who saved them; nobody sees anyone else's.
+- Guests get a confirmation with their own link to change their answer, then changes, cancellation and a day-before reminder, each with a one-click unsubscribe.
+
+Confirmed Dec 5 (the rest of this list are my defaults, built in part 1):
+
+- Invites come from "Scott Balikian via Wolfpack <invites@mail.wolfpackindustries.club>" with replies going to the member's own email. The `mail.` part is the address Resend is already set up for; a plain `@wolfpackindustries.club` address needs the main domain added in Resend (a few DNS records).
+- Guests can say how many people they're bringing ("+2").
+- Guests can claim bring-list items and add new ones.
+- Guests don't see chat, photos, carpools or points; a circle's name is hidden from them.
+- Members see guests in who's coming, marked as guests; the maker gets the answer push for guests too.
+- Guest RSVPs close when the event starts, like members'. Guests don't check in or get points.
+- The public link only shows the one event. A spam trap and a cap on RSVPs per link keep bots out.
+
 ## Later (not in v1)
 
 - Google sign-in, limited to emails that were already invited

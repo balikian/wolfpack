@@ -128,6 +128,8 @@ function layout(opts: {
   extra?: string | null;
   link?: { href: string; label: string };
   sections?: { title: string; items: { title: string; when: string; href: string }[] }[];
+  /** Replaces the members' footer (guests have no settings page). */
+  footer?: string;
 }): Email {
   const settings = `${siteUrl()}/profile#emails`;
   const lines = opts.lines ?? [];
@@ -137,7 +139,7 @@ ${lines.length ? `<table style="border-collapse:collapse;margin:8px 0">${lines.m
 ${opts.extra ? `<p style="white-space:pre-line">${escapeHtml(opts.extra)}</p>` : ""}
 ${(opts.sections ?? []).map((s) => `<h3 style="margin:20px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#5b6157">${escapeHtml(s.title)}</h3><ul style="padding-left:20px;margin:0">${s.items.map((i) => `<li style="margin:4px 0"><a href="${i.href}" style="color:#1e3a2b;font-weight:600">${escapeHtml(i.title)}</a><br><span style="color:#5b6157">${escapeHtml(i.when)}</span></li>`).join("")}</ul>`).join("")}
 ${opts.link ? `<p style="margin:20px 0"><a href="${opts.link.href}" style="display:inline-block;background:#d9541a;color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:6px">${escapeHtml(opts.link.label)}</a></p>` : ""}
-<p style="margin-top:28px;font-size:13px;color:#5b6157">You're getting this because you're in the Wolfpack. <a href="${settings}" style="color:#5b6157">Choose which emails you get</a>.</p>
+<p style="margin-top:28px;font-size:13px;color:#5b6157">${opts.footer ? escapeHtml(opts.footer) : `You're getting this because you're in the Wolfpack. <a href="${settings}" style="color:#5b6157">Choose which emails you get</a>.`}</p>
 </div>`;
 
   const text = [
@@ -148,7 +150,7 @@ ${opts.link ? `<p style="margin:20px 0"><a href="${opts.link.href}" style="displ
     ...(opts.sections ?? []).flatMap((s) => ["", s.title.toUpperCase(), ...s.items.map((i) => `- ${i.title}, ${i.when}\n  ${i.href}`)]),
     ...(opts.link ? ["", `${opts.link.label}: ${opts.link.href}`] : []),
     "",
-    `Choose which emails you get: ${settings}`,
+    opts.footer ?? `Choose which emails you get: ${settings}`,
   ].join("\n");
 
   return { to: opts.to, subject: opts.subject, html, text };
@@ -710,7 +712,11 @@ const ANSWER_WORDS: Record<RsvpStatus, string> = { going: "is in", maybe: "says 
  * their answer, if they have answer notifications on (on unless turned
  * off). Each person's latest answer replaces their earlier one on a phone.
  */
-export async function notifyRsvp(eventId: string, memberId: string, status: RsvpStatus): Promise<void> {
+export async function notifyRsvp(
+  eventId: string,
+  who: { memberId: string } | { guestName: string },
+  status: RsvpStatus,
+): Promise<void> {
   try {
     const admin = createAdminClient();
     const [{ data: e }, { data: answers }, people] = await Promise.all([
@@ -718,9 +724,17 @@ export async function notifyRsvp(eventId: string, memberId: string, status: Rsvp
       admin.from("event_rsvps").select("status").eq("event_id", eventId).returns<{ status: RsvpStatus }[]>(),
       loadPeople(admin),
     ]);
+    const memberId = "memberId" in who ? who.memberId : null;
     if (!e || e.created_by === memberId || !people.get(e.created_by)?.settings.push_rsvps) return;
-
-    const count = (s: RsvpStatus) => (answers ?? []).filter((a) => a.status === s).length;
+    // Guests count too, with the people they bring.
+    const { data: guests } = await admin
+      .from("event_guests")
+      .select("status, extra")
+      .eq("event_id", eventId)
+      .returns<{ status: RsvpStatus; extra: number }[]>();
+    const all = [...(answers ?? []).map((a) => ({ ...a, extra: 0 })), ...(guests ?? [])];
+    const count = (s: RsvpStatus) => all.filter((a) => a.status === s).reduce((n, a) => n + 1 + a.extra, 0);
+    const name = "memberId" in who ? (people.get(who.memberId)?.short ?? "Someone") : `${who.guestName} (guest)`;
     const tally = [`${count("going")} in`, count("maybe") && `${count("maybe")} maybe`, count("no") && `${count("no")} can't`]
       .filter(Boolean)
       .join(", ");
@@ -728,14 +742,62 @@ export async function notifyRsvp(eventId: string, memberId: string, status: Rsvp
       {
         memberId: e.created_by,
         message: {
-          title: `${people.get(memberId)?.short ?? "Someone"} ${ANSWER_WORDS[status]}`,
+          title: `${name} ${ANSWER_WORDS[status]}`,
           body: clip(`${e.title} · ${tally}`),
           url: `/events/${eventId}`,
-          tag: `rsvp-${eventId}-${memberId}`,
+          tag: `rsvp-${eventId}-${memberId ?? name}`,
         },
       },
     ]);
   } catch (err) {
     console.error("notifyRsvp failed", err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Guests: their own link, by email
+// ---------------------------------------------------------------------------
+
+/**
+ * Emails a guest their own link: after they answer ("new"), or when their
+ * address is typed in again on the share page ("again"). At most once every
+ * 10 minutes per guest, so typing someone's address in over and over can't
+ * flood them. Returns whether it went (or would have, off the live site).
+ */
+export async function sendGuestLink(guestId: string, why: "new" | "again"): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { data: g } = await admin
+      .from("event_guests")
+      .update({ link_sent_at: new Date().toISOString() })
+      .eq("id", guestId)
+      .or(`link_sent_at.is.null,link_sent_at.lt.${since}`)
+      .select("event_id, name, email, status, extra, token")
+      .maybeSingle<{ event_id: string; name: string; email: string; status: RsvpStatus; extra: number; token: string }>();
+    if (!g) return false;
+    const { data: e } = await admin.from("events").select(EVENT_COLUMNS).eq("id", g.event_id).maybeSingle<EventRow>();
+    if (!e) return false;
+
+    const answer =
+      g.status === "going" ? "You're in" : g.status === "maybe" ? "You said maybe" : "You said you can't make it";
+    const bringing = g.status !== "no" && g.extra > 0 ? ` (bringing ${g.extra} more)` : "";
+    const email = layout({
+      to: g.email,
+      subject: why === "new" ? `${answer}: ${e.title}` : `Your link for ${e.title}`,
+      intro:
+        why === "new"
+          ? `${answer} for ${e.title}${bringing}. Use the button below to change your answer or sign up to bring something.`
+          : `Here's your link for ${e.title}, to change your answer or sign up to bring something. Someone typed your email on the event's page; if it wasn't you, you can ignore this.`,
+      lines: eventLines(e, null),
+      link: { href: `${siteUrl()}/g/${g.token}`, label: "Your page for this event" },
+      footer:
+        "You're getting this because your email was used to answer on the Wolfpack's page for this event. Keep it: the button is your way back.",
+    });
+    await sendNotificationEmails([email]);
+    return true;
+  } catch (err) {
+    console.error("sendGuestLink failed", err);
+    return false;
   }
 }

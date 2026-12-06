@@ -14,6 +14,7 @@ export function BringList({
   eventId,
   items,
   people,
+  guestNames,
   meId,
   canEditEvent,
   isOver,
@@ -21,6 +22,8 @@ export function BringList({
   eventId: string;
   items: BringItem[];
   people: Record<string, ChatPerson>;
+  /** Guests' names by id, for items guests added or are bringing. */
+  guestNames: Map<string, string>;
   meId: string;
   /** The event's maker or an admin. */
   canEditEvent: boolean;
@@ -43,7 +46,9 @@ export function BringList({
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="font-semibold break-words">{item.name}</span>
-                  {item.claimed_by ? (
+                  {item.claimed_by_guest ? (
+                    <span className="text-sm">{guestNames.get(item.claimed_by_guest) ?? "A guest"} (guest) is bringing it</span>
+                  ) : item.claimed_by ? (
                     <span className="flex items-center gap-1.5 text-sm">
                       <Avatar name={who?.realName ?? "?"} url={who?.avatar ?? null} size={20} />
                       {mine ? "You're bringing it" : `${who?.name ?? "Someone"} is bringing it`}
@@ -54,7 +59,7 @@ export function BringList({
                 </div>
                 {!isOver && (
                   <div className="flex flex-wrap items-start gap-2">
-                    {!item.claimed_by && (
+                    {!item.claimed_by && !item.claimed_by_guest && (
                       <ActionButton
                         action={claimBringItem.bind(null, item.id, true)}
                         label="I'll bring it"

@@ -165,7 +165,7 @@ export async function setRsvp(eventId: string, status: RsvpStatus): Promise<Form
     return { error: "Couldn't save your answer." };
   }
 
-  if (before?.status !== status) after(() => notifyRsvp(eventId, me.id, status));
+  if (before?.status !== status) after(() => notifyRsvp(eventId, { memberId: me.id }, status));
   refresh();
   return { error: null };
 }

@@ -32,7 +32,7 @@ export async function loadEventExtras(eventId: string): Promise<EventExtras> {
       .returns<{ member_id: string }[]>(),
     supabase
       .from("event_bring_items")
-      .select("id, name, added_by, claimed_by")
+      .select("id, name, added_by, claimed_by, added_by_guest, claimed_by_guest")
       .eq("event_id", eventId)
       .order("created_at")
       .returns<BringItem[]>(),

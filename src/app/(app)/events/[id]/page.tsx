@@ -20,6 +20,10 @@ import { isWtaUrl } from "@/lib/trails";
 import { formatDay, formatTime, formatWhen, SITE_TIME_ZONE_LABEL } from "@/lib/time";
 import { ActionButton } from "@/components/action-button";
 import { MapView, type MapPoint } from "@/components/map-view";
+import { Place } from "@/components/event-place";
+import { ShareLink } from "./share-link";
+import { removeGuest } from "../share-actions";
+import { withExtra, type Guest } from "@/lib/guests";
 import { RsvpButtons } from "./rsvp-buttons";
 import { CheckInButtons } from "./check-in-buttons";
 import { Crew } from "./crew";
@@ -96,6 +100,8 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     pointValues,
     { data: circleMembers },
     { data: viewers },
+    { data: share },
+    { data: guestRows },
   ] = await Promise.all([
     supabase
       .from("event_rsvps")
@@ -127,7 +133,16 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           return { data: (data ?? []) as Viewer[] };
         })
       : Promise.resolve({ data: null }),
+    supabase.from("event_shares").select("token").eq("event_id", id).maybeSingle<{ token: string }>(),
+    supabase
+      .from("event_guests")
+      .select("id, name, status, extra")
+      .eq("event_id", id)
+      .order("created_at")
+      .returns<Guest[]>(),
   ]);
+  const guests = guestRows ?? [];
+  const guestNames = new Map(guests.map((g) => [g.id, g.name]));
 
   const byId = new Map((members ?? []).map((m) => [m.id, m]));
   const peopleById = chatPeople(members ?? []);
@@ -287,6 +302,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           <Faces label="Going" people={going} />
           {maybe.length > 0 && <Faces label="Maybe" people={maybe} />}
           {cant.length > 0 && <PeopleLine label="Can't go" names={cant.map((p) => p.name)} />}
+          <GuestLines guests={guests} />
           {viewers && (
             <PeopleLine
               label="Seen it, no answer yet"
@@ -309,6 +325,19 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
           open={phase === "check-in"}
           canMark={phase === "check-in" && canEdit}
           meId={me.id}
+        />
+      )}
+      {phase !== "before" && <GuestLines guests={guests} after />}
+
+      {canEdit && guests.length > 0 && <ManageGuests guests={guests} />}
+
+      {!isOver && (
+        <ShareLink
+          eventId={event.id}
+          title={event.title}
+          token={share?.token ?? null}
+          canManage={canEdit}
+          circleName={circle?.name ?? null}
         />
       )}
 
@@ -349,6 +378,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
               eventId={event.id}
               items={extras.items}
               people={peopleById}
+              guestNames={guestNames}
               meId={me.id}
               canEditEvent={canEdit}
               isOver={isOver}
@@ -409,65 +439,53 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-function Place({
-  dot,
-  name,
-  lat,
-  lng,
-  when,
-  caption,
-  link,
-}: {
-  dot: "blaze" | "forest";
-  name: string;
-  lat: number | null;
-  lng: number | null;
-  when?: string | null;
-  caption?: string | null;
-  link?: { href: string; label: string } | null;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span
-        className={`mt-1.5 inline-block h-3.5 w-3.5 shrink-0 rounded-full ${dot === "blaze" ? "bg-blaze" : "bg-forest"}`}
-        aria-hidden
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {caption && (
-          <span className="text-xs font-bold uppercase tracking-wider text-muted">{caption}</span>
-        )}
-        <span className="font-semibold">{name}</span>
-        {when && <span className="text-sm">{when}</span>}
-        <span className="flex flex-wrap gap-x-4">
-          {lat !== null && lng !== null && (
-            <a
-              href={directionsUrl(lat, lng)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-semibold underline"
-            >
-              Directions
-            </a>
-          )}
-          {link && (
-            <a
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-semibold underline"
-            >
-              {link.label} ↗
-            </a>
-          )}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 type Person = { id: string; name: string; realName: string; avatar: string | null };
 
 type Viewer = { member_id: string; seen_at: string };
+
+/** Guests (people outside the pack who answered from the share link). */
+function GuestLines({ guests, after = false }: { guests: Guest[]; after?: boolean }) {
+  const names = (status: Guest["status"]) =>
+    guests
+      .filter((g) => g.status === status)
+      .map((g) => withExtra(g.name, g.extra))
+      .sort((a, b) => a.localeCompare(b));
+  const going = names("going");
+  const maybe = names("maybe");
+  if (after) return going.length > 0 ? <PeopleLine label="Guests who said they'd come" names={going} /> : null;
+  return (
+    <>
+      {going.length > 0 && <PeopleLine label="Guests going" names={going} />}
+      {maybe.length > 0 && <PeopleLine label="Guests maybe" names={maybe} />}
+    </>
+  );
+}
+
+/** For the event's maker or an admin: every guest, with a way to take one off. */
+function ManageGuests({ guests }: { guests: Guest[] }) {
+  const said = { going: "in", maybe: "maybe", no: "can't" } as const;
+  return (
+    <details className="rounded-md border border-line bg-card px-3 py-2">
+      <summary className="cursor-pointer font-semibold">Guest list ({guests.length})</summary>
+      <ul className="mt-2 flex flex-col gap-2 text-sm">
+        {guests.map((g) => (
+          <li key={g.id} className="flex items-center justify-between gap-3">
+            <span className="min-w-0">
+              {withExtra(g.name, g.extra)} <span className="text-muted">· {said[g.status]}</span>
+            </span>
+            <ActionButton
+              action={removeGuest.bind(null, g.id)}
+              label="Remove"
+              pendingLabel="Removing…"
+              variant="danger"
+              confirmText={`Take ${g.name} off the guest list? Their own link stops working.`}
+            />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /** Going and Maybe: each person's photo with their name. */
 function Faces({ label, people }: { label: string; people: Person[] }) {
