@@ -6,7 +6,10 @@
 //   * the site's code and fonts (/_next/static, the same for everyone),
 //   * map tiles you've looked at, so those areas show offline.
 // Every other page always comes from the network. Opening one with no signal
-// shows the kept new-spot page instead. Signing out clears the page and tiles.
+// (or a connection too slow to wait for) shows a "can't reach Wolfpack"
+// page at the same address, with Try again and, when the new-spot page is
+// kept, a button to save a spot offline. It never moves anyone to the
+// new-spot page on its own. Signing out clears the page and tiles.
 //
 // Registered by src/components/offline-sync.tsx in production builds only.
 
@@ -20,7 +23,9 @@ const TILE_HOSTS = ["tile.openstreetmap.org", "basemap.nationalmap.gov"];
 const MAX_TILES = 2000; // roughly 40 MB
 const MAX_STATIC = 400;
 const PAGE_FRESH_MS = 6 * 60 * 60 * 1000;
-const NAV_WAIT_MS = 10_000;
+// How long a page may take before it counts as no signal. Long, so a slow
+// connection or a slow first load on the server still gets through.
+const NAV_WAIT_MS = 20_000;
 const TILE_WAIT_MS = 5_000;
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -131,19 +136,47 @@ async function navigate(event, req, url) {
     return res;
   } catch {
     const kept = await caches.match(OFFLINE_PAGE, { cacheName: PAGES });
-    if (kept) {
-      return url.pathname === OFFLINE_PAGE ? kept : Response.redirect(OFFLINE_PAGE, 302);
-    }
-    return new Response(
-      `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offline · Wolfpack</title>
-<body style="font-family:system-ui,sans-serif;background:#eef0e5;color:#18221c;padding:24px;max-width:36rem;margin:auto">
-<h1>No signal</h1>
-<p>Wolfpack can't load right now. Once you've opened it with signal, it can save spots on this phone even with no signal.</p>
-<p><a href="${url.pathname}">Try again</a></p></body>`,
-      { status: 503, headers: { "content-type": "text/html; charset=utf-8" } },
-    );
+    if (kept && url.pathname === OFFLINE_PAGE) return kept;
+    return offlinePage(url, Boolean(kept));
   }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/**
+ * Shown, at the address they tapped, when a page can't be reached. Try
+ * again reloads that same page; saving a spot is offered, never forced.
+ */
+function offlinePage(url, canSaveSpot) {
+  const here = escapeHtml(url.pathname + url.search);
+  const saveSpot = canSaveSpot
+    ? `<a class="btn second" href="${OFFLINE_PAGE}">Save a spot offline</a>
+<p class="note">You can drop a pin with no signal. It uploads when you're back online.</p>`
+    : `<p class="note">Once you've opened Wolfpack with signal, it can save spots on this phone even with no signal.</p>`;
+  return new Response(
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can't reach Wolfpack</title>
+<style>
+:root{--paper:#eef0e5;--ink:#18221c;--muted:#4f5c53;--line:#cfd3c2;--blaze:#d9541a;--on-blaze:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--paper:#2e2823;--ink:#fdf7ec;--muted:#dccdb6;--line:#615446;--blaze:#ff8a3d;--on-blaze:#1f0e03}}
+body{font-family:system-ui,sans-serif;background:var(--paper);color:var(--ink);padding:24px 16px;max-width:36rem;margin:auto;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:1.6rem}
+p{margin:0;line-height:1.45}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:6px;font-weight:600;text-decoration:none;padding:0 16px}
+.first{background:var(--blaze);color:var(--on-blaze)}
+.second{border:1px solid var(--line);color:var(--ink)}
+.note{font-size:.875rem;color:var(--muted)}
+</style>
+<body>
+<h1>Can't reach Wolfpack</h1>
+<p>Your phone has no signal right now, or the connection is too slow. Nothing's wrong with the app.</p>
+<a class="btn first" href="${here}">Try again</a>
+${saveSpot}
+</body></html>`,
+    { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
+  );
 }
 
 // Code files have the build's fingerprint in their names, so a kept copy is
