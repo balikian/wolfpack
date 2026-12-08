@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 /**
@@ -7,6 +8,12 @@ import { createServerClient } from "@supabase/ssr";
  * Create a new one per request; never share it between requests.
  */
 export async function createClient() {
+  // Supabase reads the clock on every call (is the session still fresh, are
+  // the signing keys). Next refuses clock reads in a page until it's been
+  // told the page is drawn per request, and logged "unstable value
+  // Date.now()" otherwise. Everything this client reads is per person, so
+  // say so here, once, for every page that uses it.
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient(
