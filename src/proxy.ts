@@ -57,7 +57,13 @@ export async function proxy(request: NextRequest) {
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 
-  if (!signedIn && !isPublic) {
+  // A tap that runs a server action (RSVP, save, etc.) is a POST the page's
+  // code reads as data. Redirecting it to the sign-in page breaks the page
+  // ("This page couldn't load"). Every action checks who's signed in itself
+  // and sends signed-out people to /login properly, so let those through.
+  const isServerAction = request.method === "POST" && request.headers.has("next-action");
+
+  if (!signedIn && !isPublic && !isServerAction) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

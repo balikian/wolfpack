@@ -6,6 +6,7 @@ import { UnreadOnNavigate, UnreadProvider } from "@/components/unread";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMember } from "@/lib/members";
 import { avatarUrl } from "@/lib/avatars";
+import { CookieWarning } from "@/components/cookie-warning";
 
 // The frame around every signed-in page: the green top bar with the logo
 // (and, on desktop, the main links), and on phones a tab bar at the bottom.
@@ -51,7 +52,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
         </div>
       </header>
-      <div className="flex flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+      <div className="flex flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        {/* Shows only when the browser threw away the sign-in cookie. */}
+        <CookieWarning signedIn />
+        {children}
+      </div>
       <Suspense fallback={<TabBarView path="" />}>
         <TabBar />
       </Suspense>

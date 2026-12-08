@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { setRsvp } from "../actions";
 
 type Status = "going" | "maybe" | "no";
@@ -34,8 +35,20 @@ export function RsvpButtons({ eventId, current }: { eventId: string; current: St
               onClick={() =>
                 startTransition(async () => {
                   setError(null);
-                  const result = await setRsvp(eventId, c.status);
-                  if (result.error) setError(result.error);
+                  try {
+                    const result = await setRsvp(eventId, c.status);
+                    if (result.error) setError(result.error);
+                  } catch (e) {
+                    // A sign-in redirect isn't a failure; let Next follow it.
+                    unstable_rethrow(e);
+                    // Usually the connection dropped: say so here instead
+                    // of replacing the whole page.
+                    setError(
+                      navigator.onLine
+                        ? "Couldn't save your answer. Check your connection and try again."
+                        : "No signal. Try again once you're back online.",
+                    );
+                  }
                 })
               }
               className={`min-h-[42px] flex-1 font-semibold disabled:opacity-60 ${
