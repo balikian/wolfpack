@@ -19,17 +19,14 @@ export type EventCard = EventRow & {
 // Row-level security returns only events this person may see, so these
 // queries need no audience filter of their own.
 
-/** Events that haven't ended yet, soonest first. */
-export async function loadUpcoming(meId: string, now: Date, limit?: number) {
+/** Events that haven't ended yet, soonest first; only one circle's with `circleId`. */
+export async function loadUpcoming(meId: string, now: Date, limit?: number, circleId?: string) {
   const supabase = await createClient();
   // Look back two weeks so multi-day events that are still going show up.
   const since = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString();
-  const { data } = await supabase
-    .from("events")
-    .select(EVENT_COLUMNS)
-    .gte("starts_at", since)
-    .order("starts_at")
-    .returns<EventRow[]>();
+  let query = supabase.from("events").select(EVENT_COLUMNS).gte("starts_at", since);
+  if (circleId) query = query.eq("circle_id", circleId);
+  const { data } = await query.order("starts_at").returns<EventRow[]>();
   const upcoming = (data ?? []).filter((e) => eventEndMs(e) >= now.getTime());
   return toCards(limit ? upcoming.slice(0, limit) : upcoming, meId);
 }

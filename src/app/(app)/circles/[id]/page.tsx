@@ -28,6 +28,9 @@ import {
 import { fullName } from "@/lib/names";
 import { avatarUrl } from "@/lib/avatars";
 import { Avatar } from "@/components/avatar";
+import { PlusIcon } from "@/components/icons";
+import { EventList } from "../../events/event-list";
+import { loadUpcoming } from "../../events/data";
 
 export const metadata: Metadata = { title: "Circle" };
 
@@ -62,7 +65,8 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
     .maybeSingle<Circle>();
   if (!circle) notFound();
 
-  const [{ data: memberships }, { data: members }, chat, { data: joinRows }] = await Promise.all([
+  const now = new Date();
+  const [{ data: memberships }, { data: members }, chat, { data: joinRows }, events] = await Promise.all([
     supabase
       .from("circle_members")
       .select("circle_id, member_id, is_manager")
@@ -83,6 +87,8 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       .eq("circle_id", id)
       .order("created_at")
       .returns<JoinRequest[]>(),
+    // The circle's coming events; empty unless this person is in it.
+    loadUpcoming(me.id, now, 5, id),
   ]);
 
   const everyone = members ?? [];
@@ -99,7 +105,6 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
   const managers = inCircle.filter((m) => m.isManager && m.status === "active");
   const activeCount = inCircle.filter((m) => m.status === "active").length;
 
-  const now = new Date();
   const byId = new Map(everyone.map((m) => [m.id, m]));
   const myRequest = (joinRows ?? []).find((r) => r.member_id === me.id);
   const asking = canAddRemove
@@ -190,6 +195,43 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
 
+      {myRow && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="label">Coming up</h2>
+          {events.length > 0 ? (
+            <EventList events={events} now={now} />
+          ) : (
+            <p className="text-muted">Nothing planned in {circle.name} yet.</p>
+          )}
+          <Link
+            href={`/events/new?circle=${circle.id}`}
+            className="inline-flex min-h-9 items-center gap-1.5 self-end rounded-md border border-line bg-card px-3 text-sm font-semibold"
+          >
+            <PlusIcon className="size-4" />
+            Add event
+          </Link>
+        </section>
+      )}
+
+      {myRow && (
+        // Chat notifications open #chat.
+        <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
+          <MarkSeen place="circle" id={circle.id} />
+          <h2 className="label">Chat</h2>
+          <ChatRoom
+            target={{ room: "circle", circleId: circle.id }}
+            initial={chat.messages}
+            more={chat.more}
+            people={chatPeople(everyone)}
+            meId={me.id}
+            isAdmin={isAdmin}
+            nowIso={new Date().toISOString()}
+            emptyText="No messages yet."
+          />
+          <p className="text-xs text-muted">Only people in {circle.name} can see this chat.</p>
+        </section>
+      )}
+
       <section className="flex flex-col gap-2">
         <h2 className="label">
           Who&apos;s in it ({activeCount})
@@ -206,7 +248,9 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
               const canRemove = !isMe && canAddRemove;
               const canToggleManager = canAddRemove && m.status === "active";
               return (
-                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                // Name on top, buttons on their own row at the bottom right,
+                // so every Remove lines up down the right edge.
+                <li key={m.id} className="flex flex-col gap-2 p-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar
                       name={m.display_name}
@@ -228,7 +272,7 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
                     </div>
                   </div>
                   {(canToggleManager || canRemove) && (
-                    <div className="flex flex-wrap items-start gap-2">
+                    <div className="flex flex-wrap items-start justify-end gap-2">
                       {canToggleManager && (
                         <ActionButton
                           action={setCircleManager.bind(null, circle.id, m.id, !m.isManager)}
@@ -265,25 +309,6 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
           Once a circle has a manager, it always keeps at least one.
         </p>
       </section>
-
-      {myRow && (
-        // Chat notifications open #chat.
-        <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
-          <MarkSeen place="circle" id={circle.id} />
-          <h2 className="label">Chat</h2>
-          <ChatRoom
-            target={{ room: "circle", circleId: circle.id }}
-            initial={chat.messages}
-            more={chat.more}
-            people={chatPeople(everyone)}
-            meId={me.id}
-            isAdmin={isAdmin}
-            nowIso={new Date().toISOString()}
-            emptyText="No messages yet."
-          />
-          <p className="text-xs text-muted">Only people in {circle.name} can see this chat.</p>
-        </section>
-      )}
 
       {canAddRemove && (
         <section className="flex flex-col gap-2">

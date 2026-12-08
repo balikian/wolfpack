@@ -10,7 +10,7 @@ import { audienceOptions, blankEvent, kindOptions } from "../form-options";
 
 export const metadata: Metadata = { title: "New event" };
 
-export default function NewEventPage() {
+export default function NewEventPage({ searchParams }: PageProps<"/events/new">) {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6">
       <nav>
@@ -20,19 +20,23 @@ export default function NewEventPage() {
       </nav>
       <h1 className="display text-4xl">New event</h1>
       <Suspense fallback={<p>Loading…</p>}>
-        <NewEventForm />
+        <NewEventForm searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function NewEventForm() {
+async function NewEventForm({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireMember();
+  const { circle } = await searchParams;
   const [circles, history] = await Promise.all([myCircles(me.id), loadPlaceHistory()]);
+  // "Add event" on a circle's page opens this with ?circle=<id>: start with
+  // that circle picked, if it's one of yours.
+  const audience = typeof circle === "string" && circles.some((c) => c.id === circle) ? circle : "everyone";
   return (
     <EventForm
       action={createEvent}
-      initial={blankEvent}
+      initial={{ ...blankEvent, audience }}
       isNew
       kinds={kindOptions}
       audiences={audienceOptions(circles)}
