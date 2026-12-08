@@ -27,6 +27,8 @@
   --river: #2a6a8a;
   --gold: #c98a12;
   --berry: #b23a48;
+  /* People's initials and chat colours (with river, berry, blaze and gold). */
+  --moss: #3d7a4a;
   --stamp: #a3361f;
   --on-c: #ffffff;
   --danger: #a3361f;
@@ -55,6 +57,7 @@
     --river: #6fb7dc;
     --gold: #f2bc4b;
     --berry: #f28393;
+    --moss: #9ccf86;
     --stamp: #ffa588;
     --on-c: #1f1408;
     --danger: #ffa588;
@@ -79,6 +82,7 @@
   --river: #6fb7dc;
   --gold: #f2bc4b;
   --berry: #f28393;
+  --moss: #9ccf86;
   --stamp: #ffa588;
   --on-c: #1f1408;
   --danger: #ffa588;
@@ -104,6 +108,7 @@
   --river: #1e6fa8;
   --gold: #a8740b;
   --berry: #a83a52;
+  --moss: #2f7d5b;
   --stamp: #6b3c8c;
   --on-c: #ffffff;
   --danger: #a3361f;

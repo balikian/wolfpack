@@ -6,7 +6,8 @@ import { EventList } from "./events/event-list";
 import { RsvpButtons } from "./events/[id]/rsvp-buttons";
 import { CheckInButtons } from "./events/[id]/check-in-buttons";
 import { loadCheckInsDue } from "@/lib/points-server";
-import { formatWhen } from "@/lib/time";
+import { formatDay, formatWhen } from "@/lib/time";
+import { NewDot } from "@/components/unread";
 import { PlusIcon } from "@/components/icons";
 import { InstallBanner } from "@/components/install-app";
 import { SITE_TIME_ZONE } from "@/lib/time";
@@ -52,6 +53,68 @@ async function loadJoinRequests(meId: string) {
   });
 }
 
+type NewChat = { href: string; room: string; who: string | null; body: string; at: string };
+
+/**
+ * Chats with messages this person hasn't seen: Pack chat and their circles
+ * (my_unread, the same as the unread dots), each with its newest message.
+ * Event chats show up as the event's own dot, so they're left out here.
+ */
+async function loadNewChats(): Promise<NewChat[]> {
+  const supabase = await createClient();
+  const { data: unread } = await supabase.rpc("my_unread");
+  const rows = (unread ?? []) as { place: string; place_id: string | null }[];
+  const circleIds = rows.filter((r) => r.place === "circle" && r.place_id).map((r) => r.place_id!);
+  const packChat = rows.some((r) => r.place === "everyone");
+  if (!packChat && circleIds.length === 0) return [];
+
+  type Msg = { room: string; circle_id: string | null; author_id: string | null; body: string; created_at: string };
+  // The newest message in a room (one small query per room; people are in
+  // a handful of circles).
+  const latest = async (circleId: string | null) => {
+    let q = supabase
+      .from("chat_messages")
+      .select("room, circle_id, author_id, body, created_at")
+      .is("deleted_at", null);
+    q = circleId ? q.eq("room", "circle").eq("circle_id", circleId) : q.eq("room", "everyone");
+    const { data } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle<Msg>();
+    return data;
+  };
+  const [msgs, { data: circles }] = await Promise.all([
+    Promise.all([...(packChat ? [latest(null)] : []), ...circleIds.map((id) => latest(id))]),
+    circleIds.length
+      ? supabase.from("circles").select("id, name").in("id", circleIds).returns<{ id: string; name: string }[]>()
+      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+  ]);
+
+  const newest = new Map<string, Msg>();
+  for (const m of msgs) if (m) newest.set(m.room === "circle" ? m.circle_id! : "everyone", m);
+  const authorIds = [...new Set([...newest.values()].flatMap((m) => (m.author_id ? [m.author_id] : [])))];
+  const { data: authors } = authorIds.length
+    ? await supabase
+        .from("members")
+        .select("id, display_name")
+        .in("id", authorIds)
+        .returns<{ id: string; display_name: string }[]>()
+    : { data: [] as { id: string; display_name: string }[] };
+  const firstNameOf = new Map((authors ?? []).map((a) => [a.id, a.display_name.split(" ")[0]]));
+  const circleName = new Map((circles ?? []).map((c) => [c.id, c.name]));
+
+  const chats: NewChat[] = [];
+  for (const [key, m] of newest) {
+    const room = key === "everyone" ? "Pack chat" : circleName.get(key);
+    if (!room) continue;
+    chats.push({
+      href: key === "everyone" ? "/chat" : `/circles/${key}`,
+      room,
+      who: m.author_id ? (firstNameOf.get(m.author_id) ?? null) : null,
+      body: m.body,
+      at: m.created_at,
+    });
+  }
+  return chats.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
 /** Whether this person has checked in to an event: true, false or not yet. */
 async function myCheckIn(eventId: string, meId: string): Promise<boolean | null> {
   const supabase = await createClient();
@@ -88,10 +151,11 @@ async function Welcome() {
   const me = await requireMember();
   await connection();
   const now = new Date();
-  const [upcoming, asking, due] = await Promise.all([
+  const [upcoming, asking, due, newChats] = await Promise.all([
     loadUpcoming(me.id, now, 4),
     loadJoinRequests(me.id),
     loadCheckInsDue(me.id, now),
+    loadNewChats(),
   ]);
   const [next, ...later] = upcoming;
   // Once the next thing has started, its RSVP buttons become check-in.
@@ -133,6 +197,34 @@ async function Welcome() {
               {asking.length - 5} more
             </Link>
           )}
+        </section>
+      )}
+
+      {newChats.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="label">New messages</h2>
+          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
+            {newChats.map((c) => (
+              <li key={c.href}>
+                <Link href={c.href} className="flex min-h-14 items-center gap-3 px-3 py-2.5">
+                  <NewDot />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold">{c.room}</span>
+                      <span className="shrink-0 text-xs text-muted">{formatDay(c.at, now)}</span>
+                    </span>
+                    <span className="truncate text-sm text-muted">
+                      {c.who && <span className="font-semibold">{c.who}: </span>}
+                      {c.body}
+                    </span>
+                  </span>
+                  <span className="text-muted" aria-hidden>
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

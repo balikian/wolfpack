@@ -29,6 +29,11 @@ insert into public.chat_messages (room, circle_id, event_id, author_id, body) va
   ('event', null, '55555555-5555-4555-8555-555555555555', '22222222-2222-4222-8222-222222222222', 'Real carpool?'),
   ('circle', '33333333-3333-4333-8333-333333333333', null, '11111111-1111-4111-8111-111111111111', 'Real circle chat');
 update public.chat_messages set deleted_at = now() where body = 'Real reply';
+-- Real people have opened rooms (unread dots, "Seen by").
+insert into public.last_seen (member_id, place, place_id, seen_at) values
+  ('11111111-1111-4111-8111-111111111111', 'everyone', null, now()),
+  ('22222222-2222-4222-8222-222222222222', 'everyone', null, now()),
+  ('11111111-1111-4111-8111-111111111111', 'circle', '33333333-3333-4333-8333-333333333333', now());
 insert into public.spots (circle_id, created_by, kind, name, lat, lng) values
   (null, '11111111-1111-4111-8111-111111111111', 'fishing', 'Real spot', 47.5, -123.7);
 insert into public.invites (email, token_hash, invited_by, expires_at) values

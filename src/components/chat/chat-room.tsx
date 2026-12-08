@@ -15,10 +15,22 @@ import {
 import { formatDay, formatTime } from "@/lib/time";
 import { deleteChatMessage, sendChatMessage } from "@/app/(app)/chat/actions";
 import { useUnread } from "@/components/unread";
-import { Avatar } from "@/components/avatar";
+import { Avatar, colourFor } from "@/components/avatar";
+import { EyeIcon } from "@/components/icons";
 
 // Messages from the same person within this long share one name line.
 const GROUP_MS = 5 * 60 * 1000;
+// How often "Seen by" asks again while the room is on screen.
+const READERS_MS = 60 * 1000;
+
+type Reader = { member_id: string; seen_at: string };
+
+/** The room as last_seen names it (see the chat_readers migration). */
+function seenPlace(target: ChatTarget): { what: string; what_id: string | null } {
+  if (target.room === "circle") return { what: "circle", what_id: target.circleId };
+  if (target.room === "event") return { what: "event", what_id: target.eventId };
+  return { what: "everyone", what_id: null };
+}
 
 /**
  * A live chat room. It starts with the messages the server loaded, then
@@ -57,6 +69,31 @@ export function ChatRoom({
   const now = new Date(nowIso);
   const filter = realtimeFilter(target);
   const { markSeen } = useUnread();
+  const [readers, setReaders] = useState<Reader[]>([]);
+
+  // Who else has opened this room, and when: for "Seen by" under the newest
+  // message. Asked again when a message arrives, when the app comes back on
+  // screen, and every minute.
+  const loadReaders = useEffectEvent(async () => {
+    const { data, error } = await createClient().rpc("chat_readers", seenPlace(target));
+    if (!error && data) setReaders(data as Reader[]);
+  });
+
+  useEffect(() => {
+    const firstLoad = window.setTimeout(() => void loadReaders(), 0);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadReaders();
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadReaders();
+    }, READERS_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(firstLoad);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [filter]);
 
   // A message that arrives while the room is on screen has been seen, so it
   // mustn't leave an unread dot behind.
@@ -92,7 +129,10 @@ export function ChatRoom({
           if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
             setMessages((current) => mergeMessages(current, [payload.new as ChatMessage]));
           }
-          if (payload.eventType === "INSERT") seeArrival(payload.new as ChatMessage);
+          if (payload.eventType === "INSERT") {
+            seeArrival(payload.new as ChatMessage);
+            void loadReaders();
+          }
         },
       )
       .subscribe((status) => {
@@ -114,12 +154,21 @@ export function ChatRoom({
     };
   }, [filter]);
 
+  // "Seen by" goes under the newest message that wasn't deleted: everyone
+  // who opened the room after it was sent, apart from its writer.
+  const newest = messages.findLast((m) => !m.deleted_at);
+  const seenBy = newest
+    ? readers
+        .filter((r) => r.member_id !== newest.author_id && Date.parse(r.seen_at) >= Date.parse(newest.created_at))
+        .flatMap((r) => (people[r.member_id] ? [people[r.member_id]] : []))
+    : [];
+
   // Keep the newest message in view, unless the person scrolled up to read.
   useLayoutEffect(() => {
     const el = list.current;
     if (el && (nearBottom.current || forceScroll.current)) el.scrollTop = el.scrollHeight;
     forceScroll.current = false;
-  }, [messages]);
+  }, [messages, seenBy.length]);
 
   function onScroll() {
     const el = list.current;
@@ -179,6 +228,9 @@ export function ChatRoom({
           const mine = m.author_id === meId;
           const canDelete = !m.deleted_at && (mine || isAdmin);
           const person = people[m.author_id ?? ""];
+          // Others' messages are tinted with their colour, the one behind
+          // their initials, so a run of people is easy to tell apart.
+          const colour = colourFor(person?.realName ?? "?");
           return (
             <div key={m.id} className="flex flex-col">
               {newDay && (
@@ -211,8 +263,16 @@ export function ChatRoom({
                     ) : (
                       <p
                         className={`whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 ${
-                          mine ? "bg-forest text-on-forest" : "border border-line"
+                          mine ? "bg-forest text-on-forest" : "border"
                         }`}
+                        style={
+                          mine
+                            ? undefined
+                            : {
+                                background: `color-mix(in srgb, ${colour} 16%, var(--card))`,
+                                borderColor: `color-mix(in srgb, ${colour} 50%, var(--card))`,
+                              }
+                        }
                       >
                         <Linked text={m.body} />
                       </p>
@@ -233,6 +293,9 @@ export function ChatRoom({
             </div>
           );
         })}
+        {seenBy.length > 0 && (
+          <SeenBy people={seenBy} alignEnd={newest?.author_id === meId} />
+        )}
       </div>
 
       <form
@@ -283,7 +346,47 @@ export function ChatRoom({
   );
 }
 
-const URL_RE = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]}'])/g;
+/** First names: "Scott Balikian" → "Scott". */
+const first = (p: ChatPerson) => p.realName.trim().split(/\s+/)[0] || p.name;
+
+/**
+ * "Seen by Jason, Craig +3" under the newest message. Tapping it (or
+ * hovering, on a computer) shows everyone.
+ */
+function SeenBy({ people, alignEnd }: { people: ChatPerson[]; alignEnd: boolean }) {
+  const [open, setOpen] = useState(false);
+  const shown = people.slice(0, 2).map(first).join(", ");
+  const extra = people.length - 2;
+  const all = people.map((p) => p.name).join(", ");
+
+  return (
+    <div className={`mt-1 flex flex-col gap-1 px-1 ${alignEnd ? "items-end" : "items-start pl-10"}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        title={`Seen by ${all}`}
+        className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+      >
+        <EyeIcon className="size-3.5" />
+        Seen by {shown}
+        {extra > 0 && ` +${extra}`}
+      </button>
+      {open && (
+        <ul className="flex max-w-[85%] flex-wrap gap-x-3 gap-y-1 rounded-md border border-line bg-paper px-2 py-1.5 text-xs">
+          {people.map((p, i) => (
+            <li key={i} className="flex items-center gap-1">
+              <Avatar name={p.realName} url={p.avatar} size={18} />
+              {p.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const URL_RE =/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]}'])/g;
 
 /** Message text with web links made tappable. */
 function Linked({ text }: { text: string }) {

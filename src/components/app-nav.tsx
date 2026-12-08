@@ -27,25 +27,25 @@ type Item = {
 const anyEvent = (k: string) => k.startsWith("event:");
 const anyCircle = (k: string) => k.startsWith("circle:");
 
-// Phones: five tabs along the bottom; circles, members, the leaderboard and profile sit
-// under More. Desktop: everything along the top bar.
+// Phones: six tabs along the bottom; photos, members, the leaderboard and
+// profile sit under More. Desktop: everything along the top bar.
 const TABS: Item[] = [
   { href: "/", label: "Basecamp", Icon: HomeIcon },
   { href: "/events", label: "Events", Icon: CalendarIcon, unread: anyEvent },
+  // Circle chats live on the circle pages, so new messages there light this dot.
+  { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/spots", label: "Spots", Icon: MapIcon },
   { href: "/chat", label: "Chat", Icon: ChatIcon, unread: (k) => k === "everyone" },
-  // Circle chats live on the circle pages, which phones reach through More.
-  { href: "/more", label: "More", Icon: MoreIcon, unread: anyCircle },
+  { href: "/more", label: "More", Icon: MoreIcon },
 ];
 const TOP: Item[] = [
-  ...TABS.slice(0, 4),
+  ...TABS.slice(0, 5),
   { href: "/photos", label: "Photos", Icon: PhotoIcon },
-  { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/members", label: "Members", Icon: PeopleIcon },
   { href: "/leaderboard", label: "Leaderboard", Icon: TrophyIcon },
   // Profile is your photo, at the end of the top bar (ProfileLink).
 ];
-const UNDER_MORE = ["/more", "/photos", "/circles", "/members", "/leaderboard", "/profile"];
+const UNDER_MORE = ["/more", "/photos", "/members", "/leaderboard", "/profile"];
 
 function isActive(href: string, path: string) {
   if (href === "/") return path === "/";
@@ -93,7 +93,7 @@ export function TabBarView({ path }: { path: string }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-[1100] grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-[1100] grid grid-cols-6 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {TABS.map(({ href, label, Icon, unread }) => {
         const active = isActive(href, path);

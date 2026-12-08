@@ -15,12 +15,12 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 
 - [x] Requirements spec (v1 draft)
 - [x] Create the GitHub repo
-- [ ] Answer the open questions below
+- [x] Answer the open questions below (all answered Dec 5)
 
 ## Step 2: Confirm stack details
 
-- [ ] Map tiles: confirm free OSM tiles are enough, or pick a tile provider
-- [ ] Storage limits: settle the video cap (proposed 500 MB / 10 min per file) against Supabase storage costs (photos: free plan, capped at 900 MB of its 1 GB)
+- [x] Map tiles: free OSM tiles are enough for now (Dec 5)
+- [x] Storage limits: photos stay on the free plan, capped at 900 MB of its 1 GB; video is on hold (Dec 5)
 - [x] Register a domain: wolfpackindustries.club
 - [x] Verify wolfpackindustries.club in Resend for sending email
 - [x] Point wolfpackindustries.club at Vercel
@@ -52,7 +52,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 
 - [x] Photos and albums: an album on every event plus standalone albums for Everyone or a circle; resized on the phone (GPS and other metadata dropped), private bucket, signed links; uploads stop at 900 MB on the free plan
 - [x] Event posters: one of an event’s photos shown large under its name, picked by the event’s maker or an admin
-- [ ] Video uploads (waiting on open question 4 and the storage plan)
+- On hold: video uploads. Scott isn't sure the pack needs video (Dec 5); revisit if people ask for it.
 - [x] Email notifications: new events (each, or a Monday roundup), changes and cancellations for people going, day-before reminders, and per-member choices on Profile
 - [x] Push notifications on phones (iPhone home screen app, Android, desktop browsers): events like the emails, plus chat in your circles and events you're going to; Pack chat off by default; per-member choices and a test button on Profile
 - [x] Unread dots: a marker on circles, events and chats with something new since you last looked (new or edited events, others' chat messages, and answers on events you made; on the Events, Chat and More/Circles links too)
@@ -62,6 +62,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Attendance check-in (open from the start until 48 hours after an event ends; RSVPs settle at the start), with a Basecamp prompt and a push the morning after
 - [x] Points and leaderboard, with circle events hidden from people outside the circle; chefs and sous chefs per night at campouts, hosts at parties and get-togethers
 - [x] Answers on your events: a push to an event's maker when someone answers or changes their answer (on by default), and "who's seen it" on the event page for its maker
+- [x] Chat tidy-up (asked Dec 8): messages tinted with each person's colour, "Seen by" under the newest message, Circles gets its own phone tab, Basecamp lists new messages in Pack chat and circles; initials no longer vanish in the dark look
 - [ ] Trip reports
 - [ ] Chat extras: loading older messages, photos in chat (unread markers came with unread dots)
 
@@ -100,11 +101,11 @@ Confirmed Dec 5 (the rest of this list are my defaults, built in part 1):
 
 ## Open questions
 
-1. Who besides Scott should be an admin? (Proposed: Scott plus one backup.)
-2. Can members invite others, or only admins? (Proposed: admins only; members can suggest people.)
+1. ~~Who besides Scott should be an admin?~~ Answered Dec 5: Scott has a backup admin and may add others; admins make other admins on the Members page.
+2. ~~Can members invite others, or only admins?~~ Answered Dec 5: admins only for now (how it's built).
 3. ~~Which domain for the site and for sending email?~~ Answered: wolfpackindustries.club.
-4. Is 500 MB / 10 minutes per video OK?
-5. Should secret circles be completely invisible to people outside them? (Proposed: yes.)
+4. ~~Is 500 MB / 10 minutes per video OK?~~ Answered Dec 5: not sure video is needed, so video is on hold.
+5. ~~Should secret circles be completely invisible to people outside them?~~ Answered Dec 5: yes (how it's built).
 6. ~~Is "Wolfpack" the site name, and which logo?~~ Answered: Wolfpack, with the wolf-and-moon badge (confirmed Dec 3).
 7. ~~Is there a prize for the yearly winner?~~ Answered: no real prize, just a gag one Scott hands out himself (nothing for the site to do). Point values agreed Dec 4 and built (they're in the `point_values` table, so they can change without new code):
    - Showing up (checked in): hike, fishing trip or mushroom hunt 10; camping 20; party, get-together or other 5.
@@ -113,4 +114,4 @@ Confirmed Dec 5 (the rest of this list are my defaults, built in part 1):
    - No-show: said I'm in, then no "I was there" by the time check-in closed, −5. Maybe or "Can't" before it starts costs nothing.
    - Honor system: you check yourself in (the event's maker or an admin can check others in), and anyone names chefs, sous chefs and hosts.
    - Answered Dec 4: the leaderboard is per year (a tab for each year, no all-time), and admins edit the point values on the leaderboard page. A change applies to every year, past ones too.
-8. Are free OpenStreetMap tiles (plus the USGS topo and satellite layers) enough, or do we want a paid map provider?
+8. ~~Are free OpenStreetMap tiles enough, or do we want a paid map provider?~~ Answered Dec 5: free is good for now.

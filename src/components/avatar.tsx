@@ -5,7 +5,9 @@
 
 /* eslint-disable @next/next/no-img-element -- served by /avatars after a membership check; see src/lib/avatars.ts */
 
-const COLOURS = ["var(--forest)", "var(--river)", "var(--berry)", "var(--blaze)", "var(--gold)"];
+// Not --forest: in the dark Campfire look that's the near-black top bar,
+// and dark initials on it vanished.
+const COLOURS = ["var(--moss)", "var(--river)", "var(--berry)", "var(--blaze)", "var(--gold)"];
 
 /** "Scott Balikian" → "SB"; "Cher" → "C". */
 export function initials(name: string): string {
@@ -16,7 +18,8 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
-function colourFor(name: string): string {
+/** The person's colour (a CSS value): behind their initials, and tinting their chat messages. */
+export function colourFor(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
   return COLOURS[h % COLOURS.length];
