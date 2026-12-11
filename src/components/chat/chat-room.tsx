@@ -27,6 +27,8 @@ import type { UploadedPhoto } from "@/lib/photo-upload";
 const GROUP_MS = 5 * 60 * 1000;
 // How often "Seen by" asks again while the room is on screen.
 const READERS_MS = 60 * 1000;
+// Older messages load when you scroll within this many pixels of the top.
+const OLDER_PX = 400;
 // How long a signed photo link works (as on the server: src/lib/photos.ts).
 const PHOTO_LINK_SECONDS = 6 * 60 * 60;
 
@@ -91,6 +93,14 @@ function seenPlace(target: ChatTarget): { what: string; what_id: string | null }
   return { what: "everyone", what_id: null };
 }
 
+/** A query for one room's messages (row-level security does the rest). */
+function roomQuery(target: ChatTarget) {
+  let query = createClient().from("chat_messages").select(CHAT_COLUMNS).eq("room", target.room);
+  if (target.room === "circle") query = query.eq("circle_id", target.circleId);
+  if (target.room === "event") query = query.eq("event_id", target.eventId);
+  return query;
+}
+
 /**
  * A live chat room. It starts with the messages the server loaded, then
  * listens for new and deleted ones through Supabase Realtime, which only
@@ -134,6 +144,13 @@ export function ChatRoom({
   // Photos by message id, fetched when a message with photos shows up.
   const [photos, setPhotos] = useState<Record<string, PhotoView[]>>({});
   const askedPhotos = useRef(new Set<string>());
+  // Older messages, loaded a page at a time as you scroll up (like Signal).
+  const [hasOlder, setHasOlder] = useState(more);
+  const [older, setOlder] = useState<"idle" | "loading" | "failed">("idle");
+  const olderBusy = useRef(false);
+  // While older messages go in above, how far the view was from the bottom,
+  // so it stays on the same message.
+  const keepFromBottom = useRef<number | null>(null);
 
   const loadPhotos = useEffectEvent(async (ids: string[]) => {
     try {
@@ -191,13 +208,52 @@ export function ChatRoom({
   // Fetch the latest messages again, to catch anything missed while the
   // connection was down (phones drop it when the screen is off).
   const catchUp = useEffectEvent(async () => {
-    const supabase = createClient();
-    let query = supabase.from("chat_messages").select(CHAT_COLUMNS).eq("room", target.room);
-    if (target.room === "circle") query = query.eq("circle_id", target.circleId);
-    if (target.room === "event") query = query.eq("event_id", target.eventId);
-    const { data } = await query.order("created_at", { ascending: false }).limit(CHAT_PAGE).returns<ChatMessage[]>();
+    const { data } = await roomQuery(target)
+      .order("created_at", { ascending: false })
+      .limit(CHAT_PAGE)
+      .returns<ChatMessage[]>();
     if (data) setMessages((current) => mergeMessages(current, data));
   });
+
+  // The page of messages before the oldest one showing, with their photos
+  // (fetched first, so nothing above the view changes height afterwards).
+  async function loadOlder() {
+    const el = list.current;
+    const oldest = messages[0];
+    if (!el || !oldest || !hasOlder || olderBusy.current) return;
+    olderBusy.current = true;
+    setOlder("loading");
+    try {
+      const { data, error } = await roomQuery(target)
+        .lt("created_at", oldest.created_at)
+        .order("created_at", { ascending: false })
+        .limit(CHAT_PAGE + 1)
+        .returns<ChatMessage[]>();
+      if (error || !data) throw error ?? new Error("no messages came back");
+      const page = data.slice(0, CHAT_PAGE);
+      const withPhotos = page.filter((m) => m.photo_count > 0 && !m.deleted_at).map((m) => m.id);
+      const found = withPhotos.length ? await fetchMessagePhotos(withPhotos) : {};
+      for (const id of withPhotos) askedPhotos.current.add(id);
+      keepFromBottom.current = el.scrollHeight - el.scrollTop;
+      setPhotos((current) => ({ ...current, ...found }));
+      setMessages((current) => mergeMessages(current, page));
+      setHasOlder(data.length > CHAT_PAGE);
+      setOlder("idle");
+    } catch (err) {
+      console.error("loading older messages failed", err);
+      // Scrolling won't try again; the button at the top will.
+      setOlder("failed");
+    } finally {
+      olderBusy.current = false;
+    }
+  }
+
+  // Near the top (or the messages don't fill the box yet): load more.
+  function nearTopCheck() {
+    const el = list.current;
+    if (el && hasOlder && older === "idle" && el.scrollTop < OLDER_PX) void loadOlder();
+  }
+  const nearTopAfterRender = useEffectEvent(nearTopCheck);
 
   useEffect(() => {
     const supabase = createClient();
@@ -241,15 +297,30 @@ export function ChatRoom({
     : [];
 
   // Keep the newest message in view, unless the person scrolled up to read.
+  // After older messages go in above, stay on the message they were reading.
   useLayoutEffect(() => {
     const el = list.current;
-    if (el && (nearBottom.current || forceScroll.current)) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (keepFromBottom.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottom.current;
+      keepFromBottom.current = null;
+    } else if (nearBottom.current || forceScroll.current) {
+      el.scrollTop = el.scrollHeight;
+    }
     forceScroll.current = false;
   }, [messages, seenBy.length, photos]);
 
+  // A short page may not fill the box, so there's nothing to scroll: keep
+  // loading until it does or the chat runs out.
+  useEffect(() => {
+    nearTopAfterRender();
+  }, [messages, hasOlder, older]);
+
   function onScroll() {
     const el = list.current;
-    if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (!el) return;
+    nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    nearTopCheck();
   }
 
   const canSend = draft.trim() !== "" || attachments.count > 0;
@@ -308,9 +379,21 @@ export function ChatRoom({
         role="log"
         aria-live="polite"
         aria-label="Messages"
-        className={`flex flex-col overflow-y-auto rounded-md border border-line bg-card p-3 ${tall ? "h-[60dvh]" : "max-h-96 min-h-32"}`}
+        // The browser's own scroll anchoring would move the view a second
+        // time when older messages go in; the layout effect above does it.
+        className={`flex flex-col overflow-y-auto [overflow-anchor:none] rounded-md border border-line bg-card p-3 ${tall ? "h-[60dvh]" : "max-h-96 min-h-32"}`}
       >
-        {more && <p className="pb-2 text-center text-xs text-muted">Showing the latest {CHAT_PAGE} messages.</p>}
+        {hasOlder && (
+          <div className="flex justify-center pb-2 text-xs text-muted">
+            {older === "loading" ? (
+              <span role="status">Loading older messages…</span>
+            ) : (
+              <button type="button" onClick={() => void loadOlder()} className="min-h-9 px-3 font-semibold underline">
+                {older === "failed" ? "Couldn't load older messages. Try again" : "Load older messages"}
+              </button>
+            )}
+          </div>
+        )}
         {messages.length === 0 && <p className="m-auto text-center text-muted">{emptyText}</p>}
         {messages.map((m, i) => {
           const prev = messages[i - 1];

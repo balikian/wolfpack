@@ -31,8 +31,12 @@ export function postPreview(body: string, photoCount: number): string {
   return photoCount === 1 ? "📷 Photo" : "";
 }
 export const CHAT_MAX_LENGTH = 4000;
-/** How many recent messages a room loads. */
-export const CHAT_PAGE = 200;
+/**
+ * How many messages a room loads at a time: the newest ones first, then
+ * this many more each time someone scrolls near the top. To try that with
+ * a quiet room, set NEXT_PUBLIC_CHAT_PAGE=5 in .env.local and restart.
+ */
+export const CHAT_PAGE = Number(process.env.NEXT_PUBLIC_CHAT_PAGE) || 50;
 
 /** The Realtime filter for a room (Postgres Changes allow one column). */
 export function realtimeFilter(target: ChatTarget): string {
