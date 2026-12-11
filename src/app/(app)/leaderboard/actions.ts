@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireMember } from "@/lib/members";
 import { createClient } from "@/lib/supabase/server";
 import { POINTS_MAX } from "@/lib/points";
+import { isUuid } from "@/lib/circles";
 
 export type PointsResult = { error: string | null; saved?: boolean };
 
@@ -46,4 +47,47 @@ export async function savePointValues(_prev: PointsResult, formData: FormData): 
   }
   refresh();
   return { error: null, saved: true };
+}
+
+type PointsPlace = { eventId: string } | { reportId: string };
+
+function placeRow(place: PointsPlace) {
+  if ("eventId" in place) return isUuid(place.eventId) ? { event_id: place.eventId } : null;
+  return isUuid(place.reportId) ? { report_id: place.reportId } : null;
+}
+
+/**
+ * Takes an event's (or a trip report's) points off your own total. Only
+ * ever your own, and a no-show still counts (the points_removed migration).
+ */
+export async function removeMyPoints(place: PointsPlace): Promise<PointsResult> {
+  const me = await requireMember();
+  const row = placeRow(place);
+  if (!row) return { error: "Couldn't find those points." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("points_removed").insert({ member_id: me.id, ...row });
+  // Already removed (23505) is fine.
+  if (error && error.code !== "23505") {
+    console.error("removeMyPoints failed", error);
+    return { error: "Couldn't remove them. Try again." };
+  }
+  refresh();
+  return { error: null };
+}
+
+/** Counts them again. */
+export async function restoreMyPoints(place: PointsPlace): Promise<PointsResult> {
+  const me = await requireMember();
+  const row = placeRow(place);
+  if (!row) return { error: "Couldn't find those points." };
+  const supabase = await createClient();
+  let q = supabase.from("points_removed").delete().eq("member_id", me.id);
+  q = "event_id" in row ? q.eq("event_id", row.event_id) : q.eq("report_id", row.report_id);
+  const { error } = await q;
+  if (error) {
+    console.error("restoreMyPoints failed", error);
+    return { error: "Couldn't put them back. Try again." };
+  }
+  refresh();
+  return { error: null };
 }

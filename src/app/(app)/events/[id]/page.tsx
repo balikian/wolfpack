@@ -104,6 +104,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
     { data: share },
     { data: guestRows },
     { data: contacts },
+    { data: report },
   ] = await Promise.all([
     supabase
       .from("event_rsvps")
@@ -148,6 +149,11 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
       .select("email, name")
       .order("name")
       .returns<{ email: string; name: string }[]>(),
+    supabase
+      .from("trip_reports")
+      .select("id, title, author_id")
+      .eq("event_id", id)
+      .maybeSingle<{ id: string; title: string; author_id: string | null }>(),
   ]);
   const guests = guestRows ?? [];
   const guestNames = new Map(guests.map((g) => [g.id, g.name]));
@@ -407,6 +413,41 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
         <PhotoUploader place={{ eventId: event.id }} meId={me.id} full={spaceFull} />
       </section>
 
+      {phase !== "before" && (
+        <section className="flex flex-col gap-2">
+          <h2 className="label">Trip report</h2>
+          {report ? (
+            <Link
+              href={`/reports/${report.id}`}
+              className="flex items-center gap-3 rounded-md border border-line bg-card p-3"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-semibold">{report.title}</span>
+                <span className="text-xs text-muted">
+                  By {(report.author_id && nameOf.get(report.author_id)) ?? "someone"}
+                </span>
+              </span>
+              <span className="text-muted" aria-hidden>
+                ›
+              </span>
+            </Link>
+          ) : (
+            <>
+              <Link
+                href={`/reports/new?event=${event.id}`}
+                className="inline-flex min-h-11 items-center self-start rounded-md border-[1.5px] border-blaze px-4 font-semibold"
+              >
+                Write the trip report
+              </Link>
+              <p className="text-xs text-muted">
+                One per event: how it went, conditions, stats and the best photos. Others can add theirs as
+                comments. It counts for points.
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
       {/* Chat notifications open #chat. */}
       <section id="chat" className="flex scroll-mt-20 flex-col gap-2">
         <h2 className="label">Chat</h2>
@@ -440,7 +481,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
             label="Delete"
             pendingLabel="Deleting…"
             variant="danger"
-            confirmText={`Delete "${event.title}"? Everyone's answers${photos.length ? ", its photos" : ""} and its chat go with it. This can't be undone.`}
+            confirmText={`Delete "${event.title}"? Everyone's answers${photos.length ? ", its photos" : ""} and its chat go with it.${report ? " Its trip report stays, without the event's photos." : ""} This can't be undone.`}
           />
         </section>
       )}

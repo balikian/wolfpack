@@ -20,7 +20,8 @@ export async function loadAttendance(eventId: string): Promise<{ checkIns: Check
 }
 
 /**
- * Point rows from events that started in a year (site time). Only what
+ * Point rows from events that started in a year (site time), and trip
+ * reports from trips in it. Only what
  * this person can see: a circle's events count only for people in that
  * circle.
  */
@@ -28,7 +29,7 @@ export async function loadLedger(year: number): Promise<LedgerRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("points_ledger")
-    .select("member_id, event_id, earned_at, reason, times, points")
+    .select("member_id, event_id, earned_at, reason, times, points, report_id")
     .gte("earned_at", dayStartIso(`${year}-01-01`))
     .lt("earned_at", dayStartIso(`${year + 1}-01-01`))
     .returns<LedgerRow[]>();

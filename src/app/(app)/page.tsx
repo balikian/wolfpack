@@ -6,8 +6,10 @@ import { EventList } from "./events/event-list";
 import { RsvpButtons } from "./events/[id]/rsvp-buttons";
 import { CheckInButtons } from "./events/[id]/check-in-buttons";
 import { loadCheckInsDue } from "@/lib/points-server";
-import { formatDay, formatWhen } from "@/lib/time";
-import { NewDot } from "@/components/unread";
+import { dayStartIso, formatDay, formatWhen } from "@/lib/time";
+import { NewDot, UnreadDot } from "@/components/unread";
+import { EVENT_KINDS } from "@/lib/events";
+import { REPORT_CARD_COLUMNS, type ReportCard } from "@/lib/trip-reports";
 import { PlusIcon } from "@/components/icons";
 import { InstallBanner } from "@/components/install-app";
 import { SITE_TIME_ZONE } from "@/lib/time";
@@ -115,6 +117,58 @@ async function loadNewChats(): Promise<NewChat[]> {
   return chats.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
+/**
+ * For Basecamp: the newest trip reports this person can see, and the most
+ * recent event (in the last two weeks) they checked in to that has no
+ * report yet, to nudge them to write it.
+ */
+async function loadReports(meId: string, now: Date) {
+  const supabase = await createClient();
+  const since = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const [{ data: reports }, { data: attended }] = await Promise.all([
+    supabase
+      .from("trip_reports")
+      .select(REPORT_CARD_COLUMNS)
+      .order("created_at", { ascending: false })
+      .limit(3)
+      .returns<ReportCard[]>(),
+    supabase
+      .from("event_check_ins")
+      .select("event_id")
+      .eq("member_id", meId)
+      .eq("attended", true)
+      .returns<{ event_id: string }[]>(),
+  ]);
+
+  const attendedIds = (attended ?? []).map((a) => a.event_id);
+  const [{ data: authors }, { data: recent }, { data: written }] = await Promise.all([
+    supabase
+      .from("members")
+      .select("id, display_name, pack_name")
+      .in("id", [...new Set((reports ?? []).flatMap((r) => (r.author_id ? [r.author_id] : [])))])
+      .returns<{ id: string; display_name: string; pack_name: string | null }[]>(),
+    attendedIds.length
+      ? supabase
+          .from("events")
+          .select("id, title, starts_at")
+          .in("id", attendedIds)
+          .gte("starts_at", since)
+          .lte("starts_at", now.toISOString())
+          .order("starts_at", { ascending: false })
+          .returns<{ id: string; title: string; starts_at: string }[]>()
+      : Promise.resolve({ data: [] as { id: string; title: string; starts_at: string }[] }),
+    attendedIds.length
+      ? supabase.from("trip_reports").select("event_id").in("event_id", attendedIds).returns<{ event_id: string }[]>()
+      : Promise.resolve({ data: [] as { event_id: string }[] }),
+  ]);
+  const hasReport = new Set((written ?? []).map((w) => w.event_id));
+  const nameOf = new Map((authors ?? []).map((a) => [a.id, fullName(a)]));
+  return {
+    reports: (reports ?? []).map((r) => ({ ...r, author: r.author_id ? (nameOf.get(r.author_id) ?? null) : null })),
+    toWrite: (recent ?? []).find((e) => !hasReport.has(e.id)) ?? null,
+  };
+}
+
 /** Whether this person has checked in to an event: true, false or not yet. */
 async function myCheckIn(eventId: string, meId: string): Promise<boolean | null> {
   const supabase = await createClient();
@@ -151,11 +205,12 @@ async function Welcome() {
   const me = await requireMember();
   await connection();
   const now = new Date();
-  const [upcoming, asking, due, newChats] = await Promise.all([
+  const [upcoming, asking, due, newChats, { reports, toWrite }] = await Promise.all([
     loadUpcoming(me.id, now, 4),
     loadJoinRequests(me.id),
     loadCheckInsDue(me.id, now),
     loadNewChats(),
+    loadReports(me.id, now),
   ]);
   const [next, ...later] = upcoming;
   // Once the next thing has started, its RSVP buttons become check-in.
@@ -269,6 +324,57 @@ async function Welcome() {
           <EventList events={later} now={now} />
           <Link href="/events" className="self-start text-sm font-semibold underline">
             All events
+          </Link>
+        </section>
+      )}
+
+      {(reports.length > 0 || toWrite) && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="label">Trip reports</h2>
+          {toWrite && (
+            <Link
+              href={`/reports/new?event=${toWrite.id}`}
+              className="flex min-h-14 items-center gap-3 rounded-lg border border-blaze bg-card px-3 py-2.5"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-semibold">Write the trip report</span>
+                <span className="truncate text-sm text-muted">
+                  {toWrite.title} · {formatDay(toWrite.starts_at, now)}
+                </span>
+              </span>
+              <span className="text-muted" aria-hidden>
+                ›
+              </span>
+            </Link>
+          )}
+          {reports.length > 0 && (
+            <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
+              {reports.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/reports/${r.id}`} className="flex min-h-14 items-center gap-3 px-3 py-2.5">
+                    <span className="text-2xl" aria-hidden>
+                      {EVENT_KINDS[r.kind].emoji}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{r.title}</span>
+                        <UnreadDot place="report" id={r.id} />
+                      </span>
+                      <span className="truncate text-sm text-muted">
+                        {r.author ?? "Someone"} · {formatDay(dayStartIso(r.trip_date), now)}
+                        {r.place_name && ` · ${r.place_name}`}
+                      </span>
+                    </span>
+                    <span className="text-muted" aria-hidden>
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href="/reports" className="self-start text-sm font-semibold underline">
+            All trip reports
           </Link>
         </section>
       )}

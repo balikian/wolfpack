@@ -147,3 +147,9 @@ export const EyeIcon = (p: IconProps) => (
     <circle cx="12" cy="12" r="3" />
   </Svg>
 );
+export const ReportIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+    <path d="M14 3v5h5M8.5 12h7M8.5 15.5h7M8.5 19h4" />
+  </Svg>
+);

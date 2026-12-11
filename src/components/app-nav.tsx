@@ -11,6 +11,7 @@ import {
   MoreIcon,
   PeopleIcon,
   PhotoIcon,
+  ReportIcon,
   TrophyIcon,
 } from "./icons";
 import { Avatar } from "./avatar";
@@ -26,9 +27,11 @@ type Item = {
 
 const anyEvent = (k: string) => k.startsWith("event:");
 const anyCircle = (k: string) => k.startsWith("circle:");
+const anyReport = (k: string) => k.startsWith("report:");
 
-// Phones: six tabs along the bottom; photos, members, the leaderboard and
-// profile sit under More. Desktop: everything along the top bar.
+// Phones: six tabs along the bottom; trip reports, photos, members, the
+// leaderboard and profile sit under More (new reports light its dot).
+// Desktop: everything along the top bar.
 const TABS: Item[] = [
   { href: "/", label: "Basecamp", Icon: HomeIcon },
   { href: "/events", label: "Events", Icon: CalendarIcon, unread: anyEvent },
@@ -36,16 +39,17 @@ const TABS: Item[] = [
   { href: "/circles", label: "Circles", Icon: CircleIcon, unread: anyCircle },
   { href: "/spots", label: "Spots", Icon: MapIcon },
   { href: "/chat", label: "Chat", Icon: ChatIcon, unread: (k) => k === "everyone" },
-  { href: "/more", label: "More", Icon: MoreIcon },
+  { href: "/more", label: "More", Icon: MoreIcon, unread: anyReport },
 ];
 const TOP: Item[] = [
   ...TABS.slice(0, 5),
+  { href: "/reports", label: "Reports", Icon: ReportIcon, unread: anyReport },
   { href: "/photos", label: "Photos", Icon: PhotoIcon },
   { href: "/members", label: "Members", Icon: PeopleIcon },
   { href: "/leaderboard", label: "Leaderboard", Icon: TrophyIcon },
   // Profile is your photo, at the end of the top bar (ProfileLink).
 ];
-const UNDER_MORE = ["/more", "/photos", "/members", "/leaderboard", "/profile"];
+const UNDER_MORE = ["/more", "/reports", "/photos", "/members", "/leaderboard", "/profile"];
 
 function isActive(href: string, path: string) {
   if (href === "/") return path === "/";

@@ -9,10 +9,10 @@ import { createClient } from "@/lib/supabase/client";
 // this keeps a copy in the browser and asks again on every page change, when
 // the app comes back on screen, and once a minute while it's open.
 
-export type Place = "everyone" | "circle" | "event";
+export type Place = "everyone" | "circle" | "event" | "report";
 
 type Unread = {
-  /** Places with something new, as "event:<id>", "circle:<id>" or "everyone". Null until first loaded. */
+  /** Places with something new, as "event:<id>", "circle:<id>", "report:<id>" or "everyone". Null until first loaded. */
   keys: Set<string> | null;
   refresh: () => Promise<void>;
   markSeen: (place: Place, id?: string) => Promise<void>;
@@ -137,4 +137,9 @@ export function NewDot({ className = "" }: { className?: string }) {
       <span className="sr-only">New</span>
     </span>
   );
+}
+
+/** A dot when anything new is in places of one kind, by key prefix ("report:"). */
+export function AnyUnreadDot({ prefix, className = "" }: { prefix: string; className?: string }) {
+  return useHasUnread((k) => k.startsWith(prefix)) ? <NewDot className={className} /> : null;
 }

@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { devSwitcherEnabled } from "@/lib/dev";
-import { PeopleIcon, PhotoIcon, TrophyIcon, UserIcon } from "@/components/icons";
+import { PeopleIcon, PhotoIcon, ReportIcon, TrophyIcon, UserIcon } from "@/components/icons";
+import { AnyUnreadDot } from "@/components/unread";
 import { InstallHelp } from "@/components/install-app";
 
 export const metadata: Metadata = { title: "More" };
@@ -24,6 +25,13 @@ export default function MorePage() {
 async function MoreContent() {
   const me = await requireMember();
   const links = [
+    {
+      href: "/reports",
+      label: "Trip reports",
+      hint: "How the trip went: conditions, stats, photos",
+      Icon: ReportIcon,
+      dot: "report:",
+    },
     { href: "/photos", label: "Photos", hint: "Albums, and every event's photos", Icon: PhotoIcon },
     {
       href: "/members",
@@ -38,12 +46,15 @@ async function MoreContent() {
   return (
     <>
       <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-card">
-        {links.map(({ href, label, hint, Icon }) => (
+        {links.map(({ href, label, hint, Icon, dot }) => (
           <li key={href}>
             <Link href={href} className="flex min-h-16 items-center gap-3 px-4 py-3">
               <Icon className="size-6 text-muted" />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{label}</span>
+                <span className="flex items-center gap-2 font-semibold">
+                  {label}
+                  {dot && <AnyUnreadDot prefix={dot} />}
+                </span>
                 <span className="text-sm text-muted">{hint}</span>
               </span>
               <span className="text-muted" aria-hidden>

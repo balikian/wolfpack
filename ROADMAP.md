@@ -63,8 +63,12 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Points and leaderboard, with circle events hidden from people outside the circle; chefs and sous chefs per night at campouts, hosts at parties and get-togethers
 - [x] Answers on your events: a push to an event's maker when someone answers or changes their answer (on by default), and "who's seen it" on the event page for its maker
 - [x] Chat tidy-up (asked Dec 8): messages tinted with each person's colour, "Seen by" under the newest message, Circles gets its own phone tab, Basecamp lists new messages in Pack chat and circles; initials no longer vanish in the dark look
-- [ ] Trip reports
-- [ ] Chat extras: loading older messages, photos in chat (unread markers came with unread dots)
+- [x] Trip reports (asked Dec 10): written from a past event's page (takes its kind, date, place and who can see it; one per event) or for a trip that wasn't an event (Everyone or a circle, like an album); one writer, comments from anyone who can see it; the story, a star rating, stats (miles, gain, time, how hard), conditions (road, trail, snow, water, bugs, crowds) and what was caught or found; photos go inside the story where the writer puts them, new from the phone or picked from the event's photos (they're kept in the event's album, or a standalone report's own album); 5 points for writing one (admins can change it); a push for new reports and for comments, each with its own switch on Profile; unread dots on Reports and More; on Basecamp, the newest reports and a nudge to write one for a recent event you were at
+- [ ] Chat extras: loading older messages, photos in chat and in trip report comments, built together (unread markers came with unread dots)
+- [x] Take points off your own total (asked Dec 10, for test content): Remove on each item under "Your points" on the leaderboard, Count again to put it back; only your own, and a no-show always counts
+- [x] Chat box grows with what's typed, up to 5 lines, then scrolls (GROW_MAX_ROWS in src/components/auto-grow-textarea.tsx)
+- [ ] Fit and finish, part 3 (asked Dec 10): far too many links along the top bar; tidy them up
+- [ ] GPS tracks on trip reports (asked Dec 10): the route from a phone or a watch, on the report's map. Not started; see open question 9
 
 ## Sharing events with outsiders (asked Dec 5)
 
@@ -115,3 +119,4 @@ Confirmed Dec 5 (the rest of this list are my defaults, built in part 1):
    - Honor system: you check yourself in (the event's maker or an admin can check others in), and anyone names chefs, sous chefs and hosts.
    - Answered Dec 4: the leaderboard is per year (a tab for each year, no all-time), and admins edit the point values on the leaderboard page. A change applies to every year, past ones too.
 8. ~~Are free OpenStreetMap tiles enough, or do we want a paid map provider?~~ Answered Dec 5: free is good for now.
+9. GPS tracks (asked Dec 10): which watches and tracking apps does the pack use (Garmin, Apple Watch, Strava, AllTrails, Gaia...)? A web page can't keep recording with the phone's screen off, so the likely way is uploading the GPX file those apps export, which would also fill in miles, gain and time. Should the first and last bit of a track be trimmed so it doesn't show where someone lives?

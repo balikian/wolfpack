@@ -9,8 +9,22 @@ import { PhotoIcon } from "@/components/icons";
 /**
  * "Add photos": each picked photo is resized on the phone and uploaded
  * (see photo-upload.ts). One at a time, so phones don't run out of memory.
+ *
+ * `place` can be worked out when the first photo is picked (a trip
+ * report's album is made then), and `onUploaded` hears which photos were
+ * added, to do more with them; it returns an error to show, if any.
  */
-export function PhotoUploader({ place, meId, full }: { place: PhotoPlace; meId: string; full: boolean }) {
+export function PhotoUploader({
+  place,
+  meId,
+  full,
+  onUploaded,
+}: {
+  place: PhotoPlace | (() => Promise<PhotoPlace>);
+  meId: string;
+  full: boolean;
+  onUploaded?: (ids: string[]) => Promise<string | null>;
+}) {
   const router = useRouter();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -29,15 +43,30 @@ export function PhotoUploader({ place, meId, full }: { place: PhotoPlace; meId: 
     setProblems([]);
     setProgress({ done: 0, total: files.length });
     const failed: string[] = [];
+    const added: string[] = [];
+
+    let target: PhotoPlace;
+    try {
+      target = typeof place === "function" ? await place() : place;
+    } catch (err) {
+      setProblems([err instanceof Error ? err.message : "Couldn't add photos here. Try again."]);
+      setProgress(null);
+      return;
+    }
 
     for (const [i, file] of files.entries()) {
       try {
-        await uploadPhoto(place, meId, file);
+        added.push(await uploadPhoto(target, meId, file));
       } catch (err) {
         console.error("photo upload failed", err);
         failed.push(`${file.name}: ${uploadErrorText(err)}`);
       }
       setProgress({ done: i + 1, total: files.length });
+    }
+
+    if (onUploaded && added.length > 0) {
+      const problem = await onUploaded(added);
+      if (problem) failed.push(problem);
     }
 
     setProblems(failed);

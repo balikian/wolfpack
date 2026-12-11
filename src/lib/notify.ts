@@ -778,6 +778,83 @@ export async function notifyRsvp(
 }
 
 // ---------------------------------------------------------------------------
+// Trip reports: push only
+// ---------------------------------------------------------------------------
+
+type ReportInfo = { title: string; circle_id: string | null; author_id: string | null; event_id: string | null };
+
+async function loadReport(admin: Admin, reportId: string): Promise<ReportInfo | null> {
+  const { data } = await admin
+    .from("trip_reports")
+    .select("title, circle_id, author_id, event_id")
+    .eq("id", reportId)
+    .maybeSingle<ReportInfo>();
+  return data;
+}
+
+/**
+ * "Air Wolf wrote a trip report": to everyone who can see it and has
+ * trip report notifications on (on unless turned off).
+ */
+export async function notifyNewReport(reportId: string, authorId: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const [report, people, circles] = await Promise.all([loadReport(admin, reportId), loadPeople(admin), loadCircleMembers(admin)]);
+    if (!report) return;
+    const author = people.get(authorId)?.short ?? "Someone";
+    const message = {
+      title: `${author} wrote a trip report`,
+      body: clip(report.title),
+      url: `/reports/${reportId}`,
+      tag: `report-${reportId}`,
+    };
+    await sendPush(
+      [...people.values()]
+        .filter((p) => p.id !== authorId && p.settings.push_trip_reports && canSee(p.id, report.circle_id, circles))
+        .map((p) => ({ memberId: p.id, message })),
+    );
+  } catch (err) {
+    console.error("notifyNewReport failed", err);
+  }
+}
+
+/**
+ * A comment on a trip report: to its author and everyone else who has
+ * commented on it, if they can still see it and have comment notifications
+ * on. Comments on one report replace each other on a phone.
+ */
+export async function notifyReportComment(reportId: string, commenterId: string, body: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const [report, people, circles, { data: earlier }] = await Promise.all([
+      loadReport(admin, reportId),
+      loadPeople(admin),
+      loadCircleMembers(admin),
+      admin.from("trip_report_comments").select("author_id").eq("report_id", reportId).returns<{ author_id: string | null }[]>(),
+    ]);
+    if (!report) return;
+    const who = people.get(commenterId)?.short ?? "Someone";
+    const ids = new Set([report.author_id, ...(earlier ?? []).map((c) => c.author_id)]);
+    const message = {
+      title: `${who} on ${clip(report.title, 60)}`,
+      body: clip(body),
+      url: `/reports/${reportId}#comments`,
+      tag: `report-comments-${reportId}`,
+    };
+    await sendPush(
+      [...ids].flatMap((id) => {
+        const p = id ? people.get(id) : undefined;
+        return p && p.id !== commenterId && p.settings.push_report_comments && canSee(p.id, report.circle_id, circles)
+          ? [{ memberId: p.id, message }]
+          : [];
+      }),
+    );
+  } catch (err) {
+    console.error("notifyReportComment failed", err);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Guests: their own link, by email
 // ---------------------------------------------------------------------------
 

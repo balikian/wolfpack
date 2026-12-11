@@ -45,7 +45,7 @@ export function PhotoGrid({
         ))}
       </ul>
       {open !== null && photos[Math.min(open, photos.length - 1)] && (
-        <Viewer
+        <PhotoViewer
           photos={photos}
           index={Math.min(open, photos.length - 1)}
           onIndex={setOpen}
@@ -57,7 +57,7 @@ export function PhotoGrid({
   );
 }
 
-function Viewer({
+export function PhotoViewer({
   photos,
   index,
   onIndex,

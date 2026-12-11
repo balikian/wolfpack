@@ -18,12 +18,14 @@ export type PushSettings = {
   push_chat_everyone: boolean;
   push_carpools: boolean;
   push_rsvps: boolean;
+  push_trip_reports: boolean;
+  push_report_comments: boolean;
 };
 
 export type NotificationSettings = EmailSettings & PushSettings;
 
 export const SETTINGS_COLUMNS =
-  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone, push_carpools, push_rsvps";
+  "new_events, event_changes, reminders, push_new_events, push_event_changes, push_reminders, push_chat_circles, push_chat_events, push_chat_everyone, push_carpools, push_rsvps, push_trip_reports, push_report_comments";
 
 /** What someone gets before they've touched the settings. */
 export const DEFAULT_SETTINGS: NotificationSettings = {
@@ -38,6 +40,8 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   push_chat_everyone: false,
   push_carpools: true,
   push_rsvps: true,
+  push_trip_reports: true,
+  push_report_comments: true,
 };
 
 export const NEW_EVENTS_CHOICES: { value: NewEventsChoice; label: string; hint: string }[] = [
@@ -63,6 +67,8 @@ export const PUSH_CHOICES: { name: keyof PushSettings; label: string; hint?: str
   { name: "push_chat_events", label: "Chat in events you're going to" },
   { name: "push_chat_everyone", label: "Pack chat", hint: "The room for everyone; it can get busy" },
   { name: "push_carpools", label: "Carpools", hint: "Someone takes or gives up a seat in your car, or your ride changes" },
+  { name: "push_trip_reports", label: "New trip reports" },
+  { name: "push_report_comments", label: "Comments on trip reports", hint: "On reports you wrote or commented on" },
 ];
 
 /** Reads the Profile email form. */
@@ -87,5 +93,7 @@ export function parsePushSettings(formData: FormData): PushSettings {
     push_chat_everyone: on("push_chat_everyone"),
     push_carpools: on("push_carpools"),
     push_rsvps: on("push_rsvps"),
+    push_trip_reports: on("push_trip_reports"),
+    push_report_comments: on("push_report_comments"),
   };
 }

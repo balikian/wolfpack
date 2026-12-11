@@ -1,5 +1,6 @@
 "use client";
 
+import { AutoGrowTextarea } from "@/components/auto-grow-textarea";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -308,7 +309,7 @@ export function ChatRoom({
         <label htmlFor={`chat-${filter}`} className="sr-only">
           Message
         </label>
-        <textarea
+        <AutoGrowTextarea
           id={`chat-${filter}`}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -319,7 +320,6 @@ export function ChatRoom({
               send();
             }
           }}
-          rows={Math.min(5, Math.max(1, draft.split("\n").length))}
           maxLength={CHAT_MAX_LENGTH}
           placeholder="Write a message…"
           className="min-h-11 flex-1 resize-none rounded-md border border-line bg-card px-3 py-2 text-base"

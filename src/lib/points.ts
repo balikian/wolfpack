@@ -13,13 +13,16 @@ export const CREW_ROLES: CrewRole[] = ["host", "chef", "sous_chef"];
 
 export type LedgerRow = {
   member_id: string;
-  event_id: string;
+  /** Null only for a trip report that isn't about an event. */
+  event_id: string | null;
   earned_at: string;
   /** A point_values key: "attend_hike", "chef", "no_show", ... */
   reason: string;
   /** Nights, riders or items; 1 otherwise. */
   times: number;
   points: number;
+  /** Set on "trip_report" rows. */
+  report_id: string | null;
 };
 
 export type PointValue = { key: string; points: number; label: string };

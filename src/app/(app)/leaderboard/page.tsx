@@ -8,6 +8,8 @@ import { loadLedger, loadPointValues, loadPointYears } from "@/lib/points-server
 import type { LedgerRow } from "@/lib/points";
 import { formatDay } from "@/lib/time";
 import { PointValuesForm } from "./point-values-form";
+import { removeMyPoints, restoreMyPoints } from "./actions";
+import { ActionButton } from "@/components/action-button";
 import { fullName } from "@/lib/names";
 import { avatarUrl } from "@/lib/avatars";
 import { Avatar } from "@/components/avatar";
@@ -124,8 +126,8 @@ async function LeaderboardContent({
         )}
         <p className="text-xs text-muted">
           Showing up counts when you check in on the event page (open from the start until 48 hours after
-          the end). Anyone can say who hosted or cooked. Points from a circle&apos;s events only show to
-          people in that circle.
+          the end). Anyone can say who hosted or cooked. Writing a trip report counts on the trip&apos;s
+          date. Points from a circle&apos;s events and reports only show to people in that circle.
           {isAdmin && " Changing a value changes every year's totals, past years too."}
         </p>
       </section>
@@ -133,7 +135,7 @@ async function LeaderboardContent({
   );
 }
 
-/** This person's points, event by event, newest first. */
+/** This person's points, event by event, newest first, and any they've taken off. */
 async function MyPoints({
   rows,
   label,
@@ -146,43 +148,60 @@ async function MyPoints({
   year: number;
 }) {
   const heading = `Your points in ${year}`;
-  if (rows.length === 0) {
-    return (
-      <section className="flex flex-col gap-2">
-        <h2 className="label">{heading}</h2>
-        <p className="text-muted">None yet. Check in at the next thing you go to.</p>
-      </section>
-    );
-  }
-
   const supabase = await createClient();
-  const ids = [...new Set(rows.map((r) => r.event_id))];
-  const { data: events } = await supabase
-    .from("events")
-    .select("id, title")
-    .in("id", ids)
-    .returns<{ id: string; title: string }[]>();
-  const titleOf = new Map((events ?? []).map((e) => [e.id, e.title]));
+  // Only this person's own rows come back (row-level security).
+  const { data: removed } = await supabase
+    .from("points_removed")
+    .select("event_id, report_id")
+    .order("created_at", { ascending: false })
+    .returns<{ event_id: string | null; report_id: string | null }[]>();
 
-  const byEvent = new Map<string, LedgerRow[]>();
+  const eventIds = [
+    ...new Set([...rows.map((r) => r.event_id), ...(removed ?? []).map((r) => r.event_id)].filter((id) => id !== null)),
+  ];
+  // Trip reports that aren't about an event get their own entry.
+  const reportIds = [
+    ...new Set([
+      ...rows.flatMap((r) => (r.event_id ? [] : r.report_id ? [r.report_id] : [])),
+      ...(removed ?? []).flatMap((r) => (r.report_id ? [r.report_id] : [])),
+    ]),
+  ];
+  const [{ data: events }, { data: reports }] = await Promise.all([
+    eventIds.length
+      ? supabase.from("events").select("id, title").in("id", eventIds).returns<{ id: string; title: string }[]>()
+      : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+    reportIds.length
+      ? supabase.from("trip_reports").select("id, title").in("id", reportIds).returns<{ id: string; title: string }[]>()
+      : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+  ]);
+  const titleOf = new Map([...(events ?? []), ...(reports ?? [])].map((e) => [e.id, e.title]));
+
+  const byPlace = new Map<string, LedgerRow[]>();
   for (const r of rows) {
-    if (!byEvent.has(r.event_id)) byEvent.set(r.event_id, []);
-    byEvent.get(r.event_id)!.push(r);
+    const key = r.event_id ?? `report:${r.report_id}`;
+    if (!byPlace.has(key)) byPlace.set(key, []);
+    byPlace.get(key)!.push(r);
   }
-  const groups = [...byEvent.values()].sort((a, b) => b[0].earned_at.localeCompare(a[0].earned_at));
+  const groups = [...byPlace.values()].sort((a, b) => b[0].earned_at.localeCompare(a[0].earned_at));
+  const removedRows = (removed ?? []).filter((r) => titleOf.has(r.event_id ?? r.report_id ?? ""));
 
   return (
     <section className="flex flex-col gap-2">
       <h2 className="label">{heading}</h2>
+      {groups.length === 0 && <p className="text-muted">None yet. Check in at the next thing you go to.</p>}
       <ul className="flex flex-col gap-3">
         {groups.map((g) => {
-          const eventId = g[0].event_id;
+          const { event_id: eventId, report_id: reportId } = g[0];
+          const id = eventId ?? reportId ?? "";
+          const title = titleOf.get(id) ?? (eventId ? "An event" : "A trip report");
           const sum = g.reduce((n, r) => n + r.points, 0);
+          // A no-show always counts, so there's nothing to take off when that's all there is.
+          const removable = g.some((r) => r.reason !== "no_show");
           return (
-            <li key={eventId} className="flex flex-col gap-1 rounded-md border border-line bg-card p-3">
+            <li key={id} className="flex flex-col gap-1 rounded-md border border-line bg-card p-3">
               <div className="flex items-baseline justify-between gap-3">
-                <Link href={`/events/${eventId}`} className="min-w-0 font-semibold underline">
-                  {titleOf.get(eventId) ?? "An event"}
+                <Link href={eventId ? `/events/${eventId}` : `/reports/${reportId}`} className="min-w-0 font-semibold underline">
+                  {title}
                 </Link>
                 <span className="font-bold tabular-nums">{sum}</span>
               </div>
@@ -198,10 +217,44 @@ async function MyPoints({
                   </li>
                 ))}
               </ul>
+              {removable && (
+                <div className="mt-1 self-end">
+                  <ActionButton
+                    action={removeMyPoints.bind(null, eventId ? { eventId } : { reportId: reportId ?? "" })}
+                    label="Remove"
+                    pendingLabel="Removing…"
+                    confirmText={`Take the points from "${title}" off your total? You can put them back below.`}
+                  />
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
+
+      {removedRows.length > 0 && (
+        <details className="rounded-md border border-line bg-card px-3 py-2">
+          <summary className="cursor-pointer font-semibold">Removed from your points ({removedRows.length})</summary>
+          <ul className="mt-2 flex flex-col gap-2 text-sm">
+            {removedRows.map((r) => {
+              const id = r.event_id ?? r.report_id ?? "";
+              return (
+                <li key={id} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate">{titleOf.get(id)}</span>
+                  <ActionButton
+                    action={restoreMyPoints.bind(null, r.event_id ? { eventId: r.event_id } : { reportId: id })}
+                    label="Count again"
+                    pendingLabel="Saving…"
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-muted">
+            Only you can see this. A no-show always counts, even on something you&apos;ve removed.
+          </p>
+        </details>
+      )}
     </section>
   );
 }
