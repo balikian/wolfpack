@@ -103,7 +103,7 @@ async function SpotContent({ params }: { params: Promise<{ id: string }> }) {
       <section className="flex flex-col gap-2">
         <MapView
           label={`Map showing ${spot.name}`}
-          points={[{ lat: spot.lat, lng: spot.lng, label: spot.name, color: circle ? "forest" : "blaze" }]}
+          points={[{ lat: spot.lat, lng: spot.lng, label: spot.name, color: circle ? "moss" : "blaze" }]}
         />
         <p className="text-sm text-muted tabular-nums">
           <span className="sr-only">Coordinates: </span>

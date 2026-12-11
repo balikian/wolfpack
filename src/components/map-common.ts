@@ -65,7 +65,7 @@ export const DEFAULT_CENTER: [number, number] = [41, -120];
 export const DEFAULT_ZOOM = 5;
 export const PIN_ZOOM = 13;
 
-export type PinColor = "blaze" | "forest";
+export type PinColor = "blaze" | "moss";
 
 /** Leaflet touches window when imported, so load it only in the browser. */
 export async function loadLeaflet(): Promise<typeof Leaflet> {

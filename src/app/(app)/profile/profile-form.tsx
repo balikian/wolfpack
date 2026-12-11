@@ -49,7 +49,7 @@ export function ProfileForm({ name, packName, phone }: { name: string; packName:
           className={input}
         />
         <span className="font-normal text-muted">
-          The pack sees you as &ldquo;{name || "Your Name"} (Pack Name)&rdquo;. No ideas?{" "}
+          The pack sees you as &ldquo;{name || "Your Name"} (Pack Name)&rdquo;. Need a Pack Name?{" "}
           <Link href="/profile/pack-name" className="font-semibold underline">
             Get one from the name generator
           </Link>
@@ -70,7 +70,7 @@ export function ProfileForm({ name, packName, phone }: { name: string; packName:
           className={input}
         />
         <span className="font-normal text-muted">
-          Everyone in the pack can see it, so they can call or text you, say on the way to a trailhead.
+          Everyone in the pack can see your number, so they can call or text you.
           For a number outside the US, start with + and the country code.
         </span>
       </label>

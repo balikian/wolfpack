@@ -13,6 +13,7 @@ import { ActionButton } from "@/components/action-button";
 import { fullName } from "@/lib/names";
 import { avatarUrl } from "@/lib/avatars";
 import { Avatar } from "@/components/avatar";
+import { Fold } from "@/components/fold";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
@@ -110,8 +111,7 @@ async function LeaderboardContent({
         <MyPoints rows={mine} label={label} now={now} year={year} />
       </Suspense>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="label">How points work</h2>
+      <Fold title="Leaderboard points and rules">
         {isAdmin ? (
           <PointValuesForm values={values} />
         ) : (
@@ -124,13 +124,22 @@ async function LeaderboardContent({
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted">
-          Showing up counts when you check in on the event page (open from the start until 48 hours after
-          the end). Anyone can say who hosted or cooked. Writing a trip report counts on the trip&apos;s
-          date. Points from a circle&apos;s events and reports only show to people in that circle.
-          {isAdmin && " Changing a value changes every year's totals, past years too."}
-        </p>
-      </section>
+        <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+          <li>
+            Showing up to an event counts when you check in on the event&apos;s page. Check-in opens when
+            the event starts and stays open until 48 hours after it ends.
+          </li>
+          <li>Anyone can set who hosted an event, or who was chef or sous chef.</li>
+          <li>
+            Points for a trip report go to the year the trip happened, even if you write it up the next
+            year.
+          </li>
+          <li>Points from a circle&apos;s events and reports only show to people in that circle.</li>
+          {isAdmin && (
+            <li>Changing a point value above changes every year&apos;s totals, including past years.</li>
+          )}
+        </ul>
+      </Fold>
     </>
   );
 }

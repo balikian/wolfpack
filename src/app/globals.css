@@ -125,6 +125,7 @@
   --color-contour: var(--contour);
   --color-soft: var(--soft);
   --color-forest: var(--forest);
+  --color-moss: var(--moss);
   --color-on-forest: var(--on-forest);
   --color-sign: var(--sign);
   --color-on-sign: var(--on-sign);
@@ -157,6 +158,27 @@
   summary,
   label:has(> input[type="checkbox"], > input[type="radio"]) {
     cursor: pointer;
+  }
+
+  /* Phone browsers give date and time boxes a fixed inner width, so they
+     spill past their column on a narrow screen. Let them shrink to fit, and
+     keep the value on the left like every other box. */
+  input[type="date"],
+  input[type="time"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  /* iPhone Safari ignores the width above unless its own styling is off;
+     tapping still opens the picker. Only iPhones and iPads match this. */
+  @supports (-webkit-touch-callout: none) {
+    input[type="date"],
+    input[type="time"] {
+      -webkit-appearance: none;
+      appearance: none;
+    }
   }
 
   /* The topo map behind every page, from the mockup's "dense" pattern. The

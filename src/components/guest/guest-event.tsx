@@ -35,7 +35,7 @@ export function GuestEvent({
     points.push({ lat: event.lat, lng: event.lng, label: event.location_name ?? "Event", color: "blaze" });
   }
   if (event.meetup_lat !== null && event.meetup_lng !== null) {
-    points.push({ lat: event.meetup_lat, lng: event.meetup_lng, label: event.meetup_name ?? "Meetup", color: "forest" });
+    points.push({ lat: event.meetup_lat, lng: event.meetup_lng, label: event.meetup_name ?? "Meetup", color: "moss" });
   }
 
   return (

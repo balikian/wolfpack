@@ -36,6 +36,12 @@ function setLook(look: Look) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** The look chosen on this device, by name (the Look card's summary). */
+export function LookName() {
+  const current = useSyncExternalStore(subscribe, read, () => "auto" as Look);
+  return <>{LOOKS.find((l) => l.value === current)?.label}</>;
+}
+
 /** The look picker on the profile page. */
 export function LookPicker() {
   const current = useSyncExternalStore(subscribe, read, () => "auto" as Look);

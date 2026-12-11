@@ -29,6 +29,7 @@ import { fullName } from "@/lib/names";
 import { avatarUrl } from "@/lib/avatars";
 import { Avatar } from "@/components/avatar";
 import { PlusIcon } from "@/components/icons";
+import { Fold } from "@/components/fold";
 import { EventList } from "../../events/event-list";
 import { loadUpcoming } from "../../events/data";
 
@@ -337,26 +338,24 @@ async function CircleContent({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {isAdmin && (
-        <section className="flex flex-col gap-3">
-          <h2 className="label">
-            Circle settings
-          </h2>
-          <div className="rounded-md border border-line bg-card p-3">
+        // Closed until someone wants to change something.
+        <Fold title="Circle settings">
+          <div className="flex flex-col gap-4 rounded-md border border-line bg-card p-3">
             <CircleForm
               action={updateCircle.bind(null, circle.id)}
               initial={{ name: circle.name, emoji: circle.emoji, kind: circle.kind }}
             />
+            <div className="flex justify-start border-t border-line pt-3">
+              <ActionButton
+                action={deleteCircle.bind(null, circle.id)}
+                label="Delete circle"
+                pendingLabel="Deleting…"
+                variant="danger"
+                confirmText={`Delete ${circle.name}? Everything shared only with this circle will be deleted too. This can't be undone.`}
+              />
+            </div>
           </div>
-          <div className="flex justify-start">
-            <ActionButton
-              action={deleteCircle.bind(null, circle.id)}
-              label="Delete circle"
-              pendingLabel="Deleting…"
-              variant="danger"
-              confirmText={`Delete ${circle.name}? Everything shared only with this circle will be deleted too. This can't be undone.`}
-            />
-          </div>
-        </section>
+        </Fold>
       )}
     </>
   );

@@ -59,7 +59,7 @@ async function SpotsContent() {
               lat: s.lat,
               lng: s.lng,
               label: `${SPOT_KINDS[s.kind].emoji} ${s.name}`,
-              color: s.circle_id ? "forest" : "blaze",
+              color: s.circle_id ? "moss" : "blaze",
               href: `/spots/${s.id}`,
             }))}
           />

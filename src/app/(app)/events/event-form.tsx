@@ -146,18 +146,21 @@ export function EventForm({
 
       <section className="flex flex-col gap-3">
         <h2 className={heading}>When ({timeZoneLabel})</h2>
-        <div className="flex flex-wrap gap-2">
-          <label className={`${labelCls} min-w-40 flex-[2]`}>
+        {/* Two even columns, dates on the left and times on the right, so the
+            boxes line up on a phone. A label that wraps pushes its box down
+            level with the one beside it. */}
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
+          <label className={`${labelCls} min-w-0 justify-between`}>
             Date
             <input
               type="date"
               name="starts_date"
               required
               defaultValue={initial.starts_date}
-              className={input}
+              className={`${input} w-full`}
             />
           </label>
-          <label className={`${labelCls} min-w-32 flex-1`}>
+          <label className={`${labelCls} min-w-0 justify-between`}>
             Starts at
             <input
               type="time"
@@ -168,18 +171,16 @@ export function EventForm({
                 setStartTime(e.target.value);
                 setTimeTyped(true);
               }}
-              className={input}
+              className={`${input} w-full`}
             />
           </label>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label className={`${labelCls} min-w-32 flex-1`}>
-            Ends at (optional)
-            <input type="time" name="ends_time" defaultValue={initial.ends_time} className={input} />
-          </label>
-          <label className={`${labelCls} min-w-40 flex-[2]`}>
+          <label className={`${labelCls} min-w-0 justify-between`}>
             End date, if a later day
-            <input type="date" name="ends_date" defaultValue={initial.ends_date} className={input} />
+            <input type="date" name="ends_date" defaultValue={initial.ends_date} className={`${input} w-full`} />
+          </label>
+          <label className={`${labelCls} min-w-0 justify-between`}>
+            Ends at (optional)
+            <input type="time" name="ends_time" defaultValue={initial.ends_time} className={`${input} w-full`} />
           </label>
         </div>
       </section>
@@ -254,7 +255,7 @@ export function EventForm({
               nameField="meetup_name"
               latName="meetup_lat"
               lngName="meetup_lng"
-              color="forest"
+              color="moss"
               label="Meetup place"
               placeholder="Search, e.g. Issaquah Highlands Park & Ride"
               mapLabel="Map for the meetup spot. Tap to drop a pin."

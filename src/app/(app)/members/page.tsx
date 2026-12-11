@@ -107,7 +107,9 @@ async function MembersContent() {
         </h2>
         <ul className="flex flex-col divide-y divide-line rounded-md border border-line bg-card">
           {visible.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+            // Name on top, buttons on their own row at the bottom right (as on
+            // circle pages), so the buttons line up down the right edge.
+            <li key={m.id} className="flex flex-col gap-2 p-3">
               <div className="flex min-w-0 items-center gap-3">
                 <Avatar
                   name={m.display_name}
@@ -144,7 +146,7 @@ async function MembersContent() {
               </div>
 
               {isAdmin && m.id !== me.id && (
-                <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-wrap items-start justify-end gap-2">
                   {m.avatar_path && (
                     <ActionButton
                       action={removeMemberAvatar.bind(null, m.id)}

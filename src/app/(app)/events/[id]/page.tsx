@@ -210,7 +210,7 @@ async function EventContent({ params }: { params: Promise<{ id: string }> }) {
       lat: event.meetup_lat,
       lng: event.meetup_lng,
       label: event.meetup_name ?? "Meetup",
-      color: "forest",
+      color: "moss",
     });
   }
   const hasMeetup = Boolean(event.meetup_name || event.meetup_at || event.meetup_lat !== null);

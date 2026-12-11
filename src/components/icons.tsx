@@ -153,3 +153,8 @@ export const ReportIcon = (p: IconProps) => (
     <path d="M14 3v5h5M8.5 12h7M8.5 15.5h7M8.5 19h4" />
   </Svg>
 );
+export const ChevronDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 9l6 6 6-6" />
+  </Svg>
+);

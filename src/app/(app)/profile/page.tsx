@@ -8,16 +8,22 @@ import type { Circle } from "@/lib/circles";
 import { EventList } from "../events/event-list";
 import { loadUpcoming } from "../events/data";
 import { ProfileForm } from "./profile-form";
-import { LookPicker } from "@/components/theme";
-import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
+import { LookName, LookPicker } from "@/components/theme";
+import {
+  DEFAULT_SETTINGS,
+  NEW_EVENTS_CHOICES,
+  PUSH_CHOICES,
+  SETTINGS_COLUMNS,
+  type NotificationSettings,
+} from "@/lib/notification-settings";
 import { EmailSettings } from "./email-settings";
 import { PushSettings } from "./push-settings";
+import { Fold } from "@/components/fold";
 import { AvatarEditor } from "@/components/avatar-editor";
 import { avatarUrl } from "@/lib/avatars";
+import { fullName } from "@/lib/names";
 
 export const metadata: Metadata = { title: "Your profile" };
-
-const heading = "label";
 
 export default function ProfilePage() {
   return (
@@ -65,108 +71,109 @@ async function ProfileContent() {
   const since = profile
     ? new Date(profile.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" })
     : null;
+  const settings = { ...DEFAULT_SETTINGS, ...notifySettings };
+  const role = me.role === "admin" ? "Admin" : "Member";
+
+  // The line under each card's title: what's inside, at a glance.
+  const pushOn = PUSH_CHOICES.filter((c) => settings[c.name]).length;
+  const newEvents = NEW_EVENTS_CHOICES.find((c) => c.value === settings.new_events)?.label ?? "";
+  const summary = {
+    photo: me.avatar_path ? "Shown next to your name" : "None yet",
+    about: [fullName(me), profile?.phone ?? "No phone number"].join(" · "),
+    push: pushOn === 0 ? "All off" : pushOn === PUSH_CHOICES.length ? "All on" : `${pushOn} of ${PUSH_CHOICES.length} on`,
+    emails: `New events: ${newEvents.charAt(0).toLowerCase()}${newEvents.slice(1)}`,
+    account: [email, role].filter(Boolean).join(" · "),
+    circles: circles.length === 0 ? "None yet" : circles.map((c) => c.circles.name).join(", "),
+    going: going.length === 0 ? "Nothing coming up" : `${going.length} coming up`,
+  };
 
   return (
     <>
-      <section className="flex flex-col gap-3">
-        <h2 className={heading}>Your photo</h2>
-        <div className="rounded-md border border-line bg-card p-3">
+      <div className="flex flex-col gap-3">
+        <Fold card title="Your photo" summary={summary.photo}>
           <AvatarEditor meId={me.id} name={me.display_name} url={avatarUrl(me.avatar_path)} />
-          <p className="mt-3 text-xs text-muted">
+          <p className="text-xs text-muted">
             Everyone in the pack sees it: next to your name, your chat messages and your RSVPs.
           </p>
-        </div>
-      </section>
+        </Fold>
 
-      <section className="flex flex-col gap-3">
-        <h2 className={heading}>About you</h2>
-        <div className="rounded-md border border-line bg-card p-3">
+        <Fold card title="About you" summary={summary.about}>
           <ProfileForm name={me.display_name} packName={me.pack_name} phone={profile?.phone ?? null} />
-        </div>
-      </section>
+        </Fold>
 
-      <section className="flex flex-col gap-3">
-        <h2 className={heading}>Look</h2>
-        <LookPicker />
-      </section>
+        <Fold card title="Look" summary={<LookName />}>
+          <LookPicker />
+        </Fold>
 
-      {/* Test notifications open #notifications. */}
-      <section id="notifications" className="flex scroll-mt-20 flex-col gap-3">
-        <h2 className={heading}>Phone notifications</h2>
-        <div className="rounded-md border border-line bg-card p-3">
-          <PushSettings settings={{ ...DEFAULT_SETTINGS, ...notifySettings }} />
-        </div>
-      </section>
+        {/* Test notifications open #notifications. */}
+        <Fold card id="notifications" title="Phone notifications" summary={summary.push}>
+          <PushSettings settings={settings} />
+        </Fold>
 
-      {/* Every notification email links here. */}
-      <section id="emails" className="flex scroll-mt-20 flex-col gap-3">
-        <h2 className={heading}>Emails</h2>
-        <div className="rounded-md border border-line bg-card p-3">
-          <EmailSettings settings={{ ...DEFAULT_SETTINGS, ...notifySettings }} />
-        </div>
-      </section>
+        {/* Every notification email links here. */}
+        <Fold card id="emails" title="Emails" summary={summary.emails}>
+          <EmailSettings settings={settings} />
+        </Fold>
 
-      <section className="flex flex-col gap-2">
-        <h2 className={heading}>Account</h2>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-line bg-card p-3 text-sm">
-          {email && (
-            <>
-              <dt className="text-muted">Signs in with</dt>
-              <dd className="min-w-0 break-all">{email}</dd>
-            </>
-          )}
-          <dt className="text-muted">Role</dt>
-          <dd>{me.role === "admin" ? "Admin" : "Member"}</dd>
-          {since && (
-            <>
-              <dt className="text-muted">In the pack since</dt>
-              <dd>{since}</dd>
-            </>
-          )}
-        </dl>
-      </section>
+        <Fold card title="Account" summary={summary.account}>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            {email && (
+              <>
+                <dt className="text-muted">Signs in with</dt>
+                <dd className="min-w-0 break-all">{email}</dd>
+              </>
+            )}
+            <dt className="text-muted">Role</dt>
+            <dd>{role}</dd>
+            {since && (
+              <>
+                <dt className="text-muted">In the pack since</dt>
+                <dd>{since}</dd>
+              </>
+            )}
+          </dl>
+        </Fold>
 
-      <section className="flex flex-col gap-2">
-        <h2 className={heading}>Your circles</h2>
-        {circles.length === 0 ? (
-          <p className="text-muted">
-            You&apos;re not in any circles yet. <Link href="/circles" className="underline">See circles</Link>
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line rounded-md border border-line bg-card">
-            {circles.map(({ circles: c, is_manager }) => (
-              <li key={c.id}>
-                <Link href={`/circles/${c.id}`} className="flex items-center gap-3 p-3">
-                  <span className="w-8 text-center text-2xl" aria-hidden>
-                    {c.emoji ?? "◯"}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-semibold">{c.name}</span>
-                    <span className="text-xs text-muted">
-                      {c.kind === "secret" ? "Secret" : "Open"}
-                      {is_manager && " · You manage it"}
+        <Fold card title="Your circles" summary={summary.circles}>
+          {circles.length === 0 ? (
+            <p className="text-muted">
+              You&apos;re not in any circles yet. <Link href="/circles" className="underline">See circles</Link>
+            </p>
+          ) : (
+            <ul className="-my-2 flex flex-col divide-y divide-line">
+              {circles.map(({ circles: c, is_manager }) => (
+                <li key={c.id}>
+                  <Link href={`/circles/${c.id}`} className="flex items-center gap-3 py-2.5">
+                    <span className="w-8 text-center text-2xl" aria-hidden>
+                      {c.emoji ?? "◯"}
                     </span>
-                  </span>
-                  <span className="text-muted" aria-hidden>
-                    ›
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-semibold">{c.name}</span>
+                      <span className="text-xs text-muted">
+                        {c.kind === "secret" ? "Secret" : "Open"}
+                        {is_manager && " · You manage it"}
+                      </span>
+                    </span>
+                    <span className="text-muted" aria-hidden>
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Fold>
 
-      <section className="flex flex-col gap-2">
-        <h2 className={heading}>You&apos;re going</h2>
-        {going.length === 0 ? (
-          <p className="text-muted">
-            No RSVPs for upcoming events. <Link href="/events" className="underline">See events</Link>
-          </p>
-        ) : (
-          <EventList events={going} now={now} />
-        )}
-      </section>
+        <Fold card title={<>You&apos;re going</>} summary={summary.going}>
+          {going.length === 0 ? (
+            <p className="text-muted">
+              No RSVPs for upcoming events. <Link href="/events" className="underline">See events</Link>
+            </p>
+          ) : (
+            <EventList events={going} now={now} />
+          )}
+        </Fold>
+      </div>
 
       <form action="/auth/signout" method="post">
         <button type="submit" className="min-h-11 rounded-md border border-line px-4">

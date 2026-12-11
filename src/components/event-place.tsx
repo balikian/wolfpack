@@ -10,7 +10,7 @@ export function Place({
   caption,
   link,
 }: {
-  dot: "blaze" | "forest";
+  dot: "blaze" | "moss";
   name: string;
   lat: number | null;
   lng: number | null;
@@ -21,7 +21,7 @@ export function Place({
   return (
     <div className="flex items-start gap-3">
       <span
-        className={`mt-1.5 inline-block h-3.5 w-3.5 shrink-0 rounded-full ${dot === "blaze" ? "bg-blaze" : "bg-forest"}`}
+        className={`mt-1.5 inline-block h-3.5 w-3.5 shrink-0 rounded-full ${dot === "blaze" ? "bg-blaze" : "bg-moss"}`}
         aria-hidden
       />
       <div className="flex min-w-0 flex-1 flex-col">

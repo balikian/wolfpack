@@ -53,7 +53,9 @@ export function EmailSettings({ settings }: { settings: NotificationSettings }) 
           />
           <span className="flex flex-col">
             <span>When the time or place changes, or it&apos;s cancelled</span>
-            <span className="text-sm text-muted">If you said I&apos;m in or Maybe</span>
+            <span className="text-sm text-muted">
+              If you said <b className="font-semibold">I&apos;m in</b> or <b className="font-semibold">Maybe</b>
+            </span>
           </span>
         </label>
         <label className="flex items-start gap-3">
@@ -65,7 +67,9 @@ export function EmailSettings({ settings }: { settings: NotificationSettings }) 
           />
           <span className="flex flex-col">
             <span>A reminder the morning before</span>
-            <span className="text-sm text-muted">If you said I&apos;m in</span>
+            <span className="text-sm text-muted">
+              If you said <b className="font-semibold">I&apos;m in</b>
+            </span>
           </span>
         </label>
       </fieldset>

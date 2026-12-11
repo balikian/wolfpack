@@ -58,7 +58,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Unread dots: a marker on circles, events and chats with something new since you last looked (new or edited events, others' chat messages, and answers on events you made; on the Events, Chat and More/Circles links too)
 - [x] Carpools and bring lists: carpools on hikes, fishing, mushroom hunts, camping and "other" events (not parties or get-togethers), bring lists on every event; drivers offer seats, others take them, a need-a-ride list, phone notifications for the people in a car; anyone adds to the bring list and claims items
 - [x] Install to home screen: a banner on the home page for phones (Android's own Install button, iPhone steps), the steps kept on More, and sign-in by code inside the app
-- [ ] Phone-friendly polish
+- [ ] Phone-friendly polish (planned for Dec 11, with loading older chat messages): a page-by-page pass at phone size. Check: a way back on deeper pages (the iPhone home-screen app has no Back button), the chat box with the keyboard up, small or crowded tap targets, things under the notch or home bar, anything wider than the screen. Anything Scott has noticed goes first
 - [x] Attendance check-in (open from the start until 48 hours after an event ends; RSVPs settle at the start), with a Basecamp prompt and a push the morning after
 - [x] Points and leaderboard, with circle events hidden from people outside the circle; chefs and sous chefs per night at campouts, hosts at parties and get-togethers
 - [x] Answers on your events: a push to an event's maker when someone answers or changes their answer (on by default), and "who's seen it" on the event page for its maker
@@ -69,6 +69,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [x] Take points off your own total (asked Dec 10, for test content): Remove on each item under "Your points" on the leaderboard, Count again to put it back; only your own, and a no-show always counts
 - [x] Chat box grows with what's typed, up to 5 lines, then scrolls (GROW_MAX_ROWS in src/components/auto-grow-textarea.tsx)
 - [x] Fit and finish, part 3 (asked Dec 10): the same five main places on phones and computers (Basecamp, Events, Circles, Reports, Chat), then More: a page on phones, a drop-down on computers (Spots, Photos, Members, Leaderboard). Trip reports took Spots' tab (user's call)
+- [x] Phone polish, round 1 (asked Dec 11): Profile settings as cards that open in place, each with a one-line summary; circle settings and the leaderboard rules (rewritten in plainer words) closed until opened; circle pins green in every look (they were black in Campfire, blue in Alpine); the new-event date and time boxes in two even columns that fit a phone; Members rows laid out like circle rows; Profile wording
 - [ ] GPS tracks on trip reports (asked Dec 10): the route from a phone or a watch, on the report's map. Not started; see open question 9
 
 ## Sharing events with outsiders (asked Dec 5)
