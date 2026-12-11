@@ -3,14 +3,15 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireMember } from "@/lib/members";
 import { devSwitcherEnabled } from "@/lib/dev";
-import { PeopleIcon, PhotoIcon, ReportIcon, TrophyIcon, UserIcon } from "@/components/icons";
+import { MapIcon, PeopleIcon, PhotoIcon, TrophyIcon, UserIcon } from "@/components/icons";
 import { AnyUnreadDot } from "@/components/unread";
 import { InstallHelp } from "@/components/install-app";
 
 export const metadata: Metadata = { title: "More" };
 
 // The phone tab bar's "More": everything that doesn't get its own tab.
-// On desktop these links are in the top bar too.
+// On computers the same links (but Profile, which is your photo) are in the
+// top bar's More menu.
 export default function MorePage() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6">
@@ -24,14 +25,15 @@ export default function MorePage() {
 
 async function MoreContent() {
   const me = await requireMember();
-  const links = [
-    {
-      href: "/reports",
-      label: "Trip reports",
-      hint: "How the trip went: conditions, stats, photos",
-      Icon: ReportIcon,
-      dot: "report:",
-    },
+  const links: {
+    href: string;
+    label: string;
+    hint: string;
+    Icon: (p: { className?: string }) => React.ReactNode;
+    /** Lights an unread dot for places starting with this (see unread.tsx). */
+    dot?: string;
+  }[] = [
+    { href: "/spots", label: "Spots", hint: "Saved places on the map, and saving a new one", Icon: MapIcon },
     { href: "/photos", label: "Photos", hint: "Albums, and every event's photos", Icon: PhotoIcon },
     {
       href: "/members",
@@ -39,7 +41,12 @@ async function MoreContent() {
       hint: "Everyone in the pack, with call and text links",
       Icon: PeopleIcon,
     },
-    { href: "/leaderboard", label: "Leaderboard", hint: "Points for showing up, hosting and cooking", Icon: TrophyIcon },
+    {
+      href: "/leaderboard",
+      label: "Leaderboard",
+      hint: "Points for showing up, hosting and cooking",
+      Icon: TrophyIcon,
+    },
     { href: "/profile", label: "Profile", hint: "Your name, phone, look and RSVPs", Icon: UserIcon },
   ];
 

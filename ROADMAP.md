@@ -68,7 +68,7 @@ Plan for Wolfpack, taken from the requirements spec (v1 draft). Work happens in 
 - [ ] Chat extras: loading older messages (unread markers came with unread dots)
 - [x] Take points off your own total (asked Dec 10, for test content): Remove on each item under "Your points" on the leaderboard, Count again to put it back; only your own, and a no-show always counts
 - [x] Chat box grows with what's typed, up to 5 lines, then scrolls (GROW_MAX_ROWS in src/components/auto-grow-textarea.tsx)
-- [ ] Fit and finish, part 3 (asked Dec 10): far too many links along the top bar; tidy them up
+- [x] Fit and finish, part 3 (asked Dec 10): the same five main places on phones and computers (Basecamp, Events, Circles, Reports, Chat), then More: a page on phones, a drop-down on computers (Spots, Photos, Members, Leaderboard). Trip reports took Spots' tab (user's call)
 - [ ] GPS tracks on trip reports (asked Dec 10): the route from a phone or a watch, on the report's map. Not started; see open question 9
 
 ## Sharing events with outsiders (asked Dec 5)
