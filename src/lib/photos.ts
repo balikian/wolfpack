@@ -38,14 +38,9 @@ export async function signPhotoPaths(paths: string[]): Promise<Map<string, strin
  * with links to show them. Row-level security returns nothing for a place
  * this person can't see.
  */
-export async function loadPhotos(
-  place: PhotoPlace,
-  me: { id: string; role: string },
-): Promise<PhotoView[]> {
+export async function loadPhotos(place: PhotoPlace, me: { id: string; role: string }): Promise<PhotoView[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from("photos")
-    .select("id, uploaded_by, path, thumb_path, width, height, taken_at, created_at");
+  let query = supabase.from("photos").select("id, uploaded_by, path, thumb_path, width, height, taken_at, created_at");
   query = "albumId" in place ? query.eq("album_id", place.albumId) : query.eq("event_id", place.eventId);
   const { data: rows } = await query.returns<PhotoRow[]>();
   if (!rows?.length) return [];
@@ -82,6 +77,43 @@ export async function loadPhotos(
         },
       ];
     });
+}
+
+/**
+ * The photos in some trip report comments, by comment, in the order they
+ * were added. Deleting a comment deletes its photos, so they aren't
+ * deleted one by one.
+ */
+export async function loadCommentPhotos(commentIds: string[]): Promise<Map<string, PhotoView[]>> {
+  const byComment = new Map<string, PhotoView[]>();
+  if (commentIds.length === 0) return byComment;
+  const supabase = await createClient();
+  const { data: rows } = await supabase
+    .from("photos")
+    .select("id, comment_id, uploaded_by, path, thumb_path, width, height, taken_at, created_at")
+    .in("comment_id", commentIds)
+    .order("created_at")
+    .returns<(PhotoRow & { comment_id: string })[]>();
+  const links = await signPhotoPaths((rows ?? []).flatMap((r) => [r.path, r.thumb_path]));
+  for (const r of rows ?? []) {
+    const fullUrl = links.get(r.path);
+    const thumbUrl = links.get(r.thumb_path);
+    if (!fullUrl || !thumbUrl) continue;
+    const list = byComment.get(r.comment_id) ?? [];
+    list.push({
+      id: r.id,
+      fullUrl,
+      thumbUrl,
+      width: r.width,
+      height: r.height,
+      takenAt: r.taken_at,
+      addedAt: r.created_at,
+      uploader: null,
+      canDelete: false,
+    });
+    byComment.set(r.comment_id, list);
+  }
+  return byComment;
 }
 
 /** Bytes used in the photos bucket and the most it may hold. */

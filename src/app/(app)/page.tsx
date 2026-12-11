@@ -17,6 +17,7 @@ import { loadUpcoming } from "./events/data";
 import { createClient } from "@/lib/supabase/server";
 import type { JoinRequest } from "@/lib/circles";
 import { fullName, greetingName } from "@/lib/names";
+import { postPreview } from "@/lib/chat-types";
 
 /**
  * Requests to join the circles this person manages (every circle, for
@@ -70,13 +71,20 @@ async function loadNewChats(): Promise<NewChat[]> {
   const packChat = rows.some((r) => r.place === "everyone");
   if (!packChat && circleIds.length === 0) return [];
 
-  type Msg = { room: string; circle_id: string | null; author_id: string | null; body: string; created_at: string };
+  type Msg = {
+    room: string;
+    circle_id: string | null;
+    author_id: string | null;
+    body: string;
+    photo_count: number;
+    created_at: string;
+  };
   // The newest message in a room (one small query per room; people are in
   // a handful of circles).
   const latest = async (circleId: string | null) => {
     let q = supabase
       .from("chat_messages")
-      .select("room, circle_id, author_id, body, created_at")
+      .select("room, circle_id, author_id, body, photo_count, created_at")
       .is("deleted_at", null);
     q = circleId ? q.eq("room", "circle").eq("circle_id", circleId) : q.eq("room", "everyone");
     const { data } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle<Msg>();
@@ -110,7 +118,7 @@ async function loadNewChats(): Promise<NewChat[]> {
       href: key === "everyone" ? "/chat" : `/circles/${key}`,
       room,
       who: m.author_id ? (firstNameOf.get(m.author_id) ?? null) : null,
-      body: m.body,
+      body: postPreview(m.body, m.photo_count),
       at: m.created_at,
     });
   }

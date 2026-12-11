@@ -17,7 +17,8 @@ import {
   storyParts,
   type TripReport,
 } from "@/lib/trip-reports";
-import { loadPhotos } from "@/lib/photos";
+import { loadCommentPhotos, loadPhotos } from "@/lib/photos";
+import { PostPhotos } from "@/components/photos/post-photos";
 import type { PhotoPlace } from "@/lib/photo-types";
 import { fullName } from "@/lib/names";
 import { avatarUrl } from "@/lib/avatars";
@@ -31,7 +32,7 @@ import { deleteComment, deleteReport } from "../actions";
 export const metadata: Metadata = { title: "Trip report" };
 
 type MemberRow = { id: string; display_name: string; pack_name: string | null; avatar_path: string | null };
-type Comment = { id: string; author_id: string | null; body: string; created_at: string };
+type Comment = { id: string; author_id: string | null; body: string; created_at: string; photo_count: number };
 
 export default function ReportPage({ params, searchParams }: PageProps<"/reports/[id]">) {
   return (
@@ -65,7 +66,11 @@ async function ReportContent({
 
   const supabase = await createClient();
   // A report this person can't see comes back empty, like one that doesn't exist.
-  const { data: report } = await supabase.from("trip_reports").select(REPORT_COLUMNS).eq("id", id).maybeSingle<TripReport>();
+  const { data: report } = await supabase
+    .from("trip_reports")
+    .select(REPORT_COLUMNS)
+    .eq("id", id)
+    .maybeSingle<TripReport>();
   if (!report) notFound();
 
   const canEdit = report.author_id === me.id || me.role === "admin";
@@ -82,18 +87,23 @@ async function ReportContent({
         ? supabase.from("circles").select("id, name, emoji, kind").eq("id", report.circle_id).maybeSingle<Circle>()
         : Promise.resolve({ data: null }),
       report.event_id
-        ? supabase.from("events").select("id, title").eq("id", report.event_id).maybeSingle<{ id: string; title: string }>()
+        ? supabase
+            .from("events")
+            .select("id, title")
+            .eq("id", report.event_id)
+            .maybeSingle<{ id: string; title: string }>()
         : Promise.resolve({ data: null }),
       place ? loadPhotos(place, me) : Promise.resolve([]),
       supabase.from("trip_report_photos").select("photo_id").eq("report_id", id).returns<{ photo_id: string }[]>(),
       supabase
         .from("trip_report_comments")
-        .select("id, author_id, body, created_at")
+        .select("id, author_id, body, created_at, photo_count")
         .eq("report_id", id)
         .order("created_at")
         .returns<Comment[]>(),
     ]);
 
+  const commentPhotos = await loadCommentPhotos((comments ?? []).filter((c) => c.photo_count > 0).map((c) => c.id));
   const byId = new Map((members ?? []).map((m) => [m.id, m]));
   const author = report.author_id ? byId.get(report.author_id) : undefined;
   // The story's photos, where they were put. Deleting is done from the album, not here.
@@ -151,7 +161,10 @@ async function ReportContent({
       {(report.rating !== null || stats) && (
         <section className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-line bg-card p-3">
           {report.rating !== null && (
-            <span className="text-xl leading-none tracking-wider text-gold" aria-label={`${report.rating} out of 5 stars`}>
+            <span
+              className="text-xl leading-none tracking-wider text-gold"
+              aria-label={`${report.rating} out of 5 stars`}
+            >
               {stars(report.rating)}
             </span>
           )}
@@ -207,7 +220,10 @@ async function ReportContent({
                         · {formatDay(c.created_at, now)}, {formatTime(c.created_at)}
                       </span>
                     </p>
-                    <p className="whitespace-pre-wrap break-words">{c.body}</p>
+                    {c.body && <p className="whitespace-pre-wrap break-words">{c.body}</p>}
+                    {c.photo_count > 0 && (
+                      <PostPhotos photos={commentPhotos.get(c.id) ?? []} expected={c.photo_count} />
+                    )}
                   </div>
                   {(c.author_id === me.id || me.role === "admin") && (
                     <ActionButton
@@ -225,7 +241,7 @@ async function ReportContent({
         ) : (
           <p className="text-muted">No comments yet.</p>
         )}
-        <CommentForm reportId={report.id} />
+        <CommentForm reportId={report.id} meId={me.id} />
       </section>
 
       {canEdit && (

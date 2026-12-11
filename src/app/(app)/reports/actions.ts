@@ -11,6 +11,10 @@ import { ALBUM_TITLE_MAX, type PhotoPlace } from "@/lib/photo-types";
 import { TEXT_MAX, markerOnLine, photoMarker, storyPhotoIds } from "@/lib/trip-reports";
 import { parseReportForm, parseStandalone } from "@/lib/trip-reports-server";
 import { notifyNewReport, notifyReportComment } from "@/lib/notify";
+import { postPreview } from "@/lib/chat-types";
+import { emptyPhotoTrashLater } from "@/lib/photos";
+import { checkUploadedPhotos } from "@/lib/post-photos";
+import type { UploadedPhoto } from "@/lib/photo-upload";
 
 // Every write runs as the signed-in person, so row-level security decides
 // (the trip_reports migration): anyone writes a report about an event they
@@ -66,7 +70,11 @@ function writeError(error: { code?: string; message?: string }): string {
  * A new report: about an event (eventId), or standalone (null). New photos
  * in its story are uploaded by the form afterwards (finishReportPhotos).
  */
-export async function createReport(eventId: string | null, _prev: FormResult, formData: FormData): Promise<CreateResult> {
+export async function createReport(
+  eventId: string | null,
+  _prev: FormResult,
+  formData: FormData,
+): Promise<CreateResult> {
   const me = await requireMember();
   const supabase = await createClient();
 
@@ -144,7 +152,10 @@ export async function updateReport(reportId: string, _prev: FormResult, formData
   // rename it; if that's someone else, it keeps its name.)
   const title = String(changes.title);
   if (report.album_id && title !== report.title) {
-    await supabase.from("albums").update({ title: title.slice(0, ALBUM_TITLE_MAX) }).eq("id", report.album_id);
+    await supabase
+      .from("albums")
+      .update({ title: title.slice(0, ALBUM_TITLE_MAX) })
+      .eq("id", report.album_id);
   }
   return { error: null, reportId };
 }
@@ -170,7 +181,13 @@ export async function reportPhotoPlace(reportId: string): Promise<{ place: Photo
     .from("trip_reports")
     .select("event_id, album_id, circle_id, author_id, title")
     .eq("id", reportId)
-    .maybeSingle<{ event_id: string | null; album_id: string | null; circle_id: string | null; author_id: string | null; title: string }>();
+    .maybeSingle<{
+      event_id: string | null;
+      album_id: string | null;
+      circle_id: string | null;
+      author_id: string | null;
+      title: string;
+    }>();
   if (!r) return { error: "That report doesn't exist." };
   if (r.author_id !== me.id && me.role !== "admin") return { error: "Only the person who wrote it can add photos." };
   if (r.event_id) return { place: { eventId: r.event_id } };
@@ -206,7 +223,11 @@ export async function finishReportPhotos(reportId: string, uploaded: Record<stri
     return { error: "Couldn't add those photos." };
   }
   const supabase = await createClient();
-  const { data: report } = await supabase.from("trip_reports").select("body").eq("id", reportId).maybeSingle<{ body: string }>();
+  const { data: report } = await supabase
+    .from("trip_reports")
+    .select("body")
+    .eq("id", reportId)
+    .maybeSingle<{ body: string }>();
   if (!report) return { error: "That report doesn't exist." };
 
   const ids = new Map(entries);
@@ -229,20 +250,27 @@ export async function finishReportPhotos(reportId: string, uploaded: Record<stri
   return { error: null };
 }
 
-export async function addComment(reportId: string, _prev: FormResult, formData: FormData): Promise<FormResult> {
+/**
+ * Adds a comment, with any photos whose files the browser has already
+ * uploaded. The comment and its photos are added together, or not at all.
+ */
+export async function addComment(reportId: string, text: string, uploaded: UploadedPhoto[] = []): Promise<FormResult> {
   const me = await requireMember();
   if (!isUuid(reportId)) return { error: "That report doesn't exist." };
-  const body = String(formData.get("body") ?? "").trim();
-  if (!body) return { error: "Write something first." };
+  const body = String(text ?? "").trim();
+  const photos = checkUploadedPhotos(uploaded, me.id);
+  if (!photos) return { error: "Those photos didn't come through. Try again." };
+  if (!body && photos.length === 0) return { error: "Write something or add a photo first." };
   if (body.length > TEXT_MAX.comment) return { error: "Keep it under 4,000 characters." };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("trip_report_comments").insert({ report_id: reportId, author_id: me.id, body });
+  const { error } = await supabase.rpc("post_report_comment", { report: reportId, body, photos });
   if (error) {
+    if (error.code === "P0001") return { error: error.message };
     console.error("addComment failed", error);
     return { error: "Couldn't post the comment. Try again." };
   }
-  after(() => notifyReportComment(reportId, me.id, body));
+  after(() => notifyReportComment(reportId, me.id, postPreview(body, photos.length)));
   refresh();
   return { error: null };
 }
@@ -253,6 +281,8 @@ export async function deleteComment(commentId: string): Promise<FormResult> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("trip_report_comments").delete().eq("id", commentId).select("id");
   if (error || !data?.length) return { error: "Couldn't delete the comment." };
+  // Its photos went with it; their files go now.
+  emptyPhotoTrashLater();
   refresh();
   return { error: null };
 }

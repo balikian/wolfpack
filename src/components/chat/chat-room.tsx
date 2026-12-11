@@ -18,11 +18,69 @@ import { deleteChatMessage, sendChatMessage } from "@/app/(app)/chat/actions";
 import { useUnread } from "@/components/unread";
 import { Avatar, colourFor } from "@/components/avatar";
 import { EyeIcon } from "@/components/icons";
+import { AttachButton, AttachStrip, useAttachments } from "@/components/photos/attach-photos";
+import { PostPhotos } from "@/components/photos/post-photos";
+import type { PhotoView } from "@/lib/photo-types";
+import type { UploadedPhoto } from "@/lib/photo-upload";
 
 // Messages from the same person within this long share one name line.
 const GROUP_MS = 5 * 60 * 1000;
 // How often "Seen by" asks again while the room is on screen.
 const READERS_MS = 60 * 1000;
+// How long a signed photo link works (as on the server: src/lib/photos.ts).
+const PHOTO_LINK_SECONDS = 6 * 60 * 60;
+
+type PhotoRow = {
+  id: string;
+  message_id: string;
+  path: string;
+  thumb_path: string;
+  width: number;
+  height: number;
+  taken_at: string | null;
+  created_at: string;
+};
+
+/**
+ * The photos in these messages, by message, with signed links. Row-level
+ * security only returns photos in messages this person can see. A message
+ * whose photos were all deleted gets an empty list.
+ */
+async function fetchMessagePhotos(ids: string[]): Promise<Record<string, PhotoView[]>> {
+  const supabase = createClient();
+  const { data: rows, error } = await supabase
+    .from("photos")
+    .select("id, message_id, path, thumb_path, width, height, taken_at, created_at")
+    .in("message_id", ids)
+    .order("created_at")
+    .returns<PhotoRow[]>();
+  if (error) throw error;
+  const paths = (rows ?? []).flatMap((r) => [r.path, r.thumb_path]);
+  const { data: signed } = paths.length
+    ? await supabase.storage.from("photos").createSignedUrls(paths, PHOTO_LINK_SECONDS)
+    : { data: [] };
+  const link = new Map((signed ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl] as const] : [])));
+
+  const byMessage: Record<string, PhotoView[]> = Object.fromEntries(ids.map((id) => [id, []]));
+  for (const r of rows ?? []) {
+    const fullUrl = link.get(r.path);
+    const thumbUrl = link.get(r.thumb_path);
+    if (!fullUrl || !thumbUrl) continue;
+    byMessage[r.message_id].push({
+      id: r.id,
+      fullUrl,
+      thumbUrl,
+      width: r.width,
+      height: r.height,
+      takenAt: r.taken_at,
+      addedAt: r.created_at,
+      uploader: null,
+      // Deleting the message deletes its photos.
+      canDelete: false,
+    });
+  }
+  return byMessage;
+}
 
 type Reader = { member_id: string; seen_at: string };
 
@@ -71,6 +129,31 @@ export function ChatRoom({
   const filter = realtimeFilter(target);
   const { markSeen } = useUnread();
   const [readers, setReaders] = useState<Reader[]>([]);
+  const attachments = useAttachments();
+  const [status, setStatus] = useState<string | null>(null);
+  // Photos by message id, fetched when a message with photos shows up.
+  const [photos, setPhotos] = useState<Record<string, PhotoView[]>>({});
+  const askedPhotos = useRef(new Set<string>());
+
+  const loadPhotos = useEffectEvent(async (ids: string[]) => {
+    try {
+      const found = await fetchMessagePhotos(ids);
+      setPhotos((current) => ({ ...current, ...found }));
+    } catch (err) {
+      console.error("loading chat photos failed", err);
+      // Ask again next time the messages change.
+      for (const id of ids) askedPhotos.current.delete(id);
+    }
+  });
+
+  useEffect(() => {
+    const ids = messages
+      .filter((m) => m.photo_count > 0 && !m.deleted_at && !askedPhotos.current.has(m.id))
+      .map((m) => m.id);
+    if (ids.length === 0) return;
+    for (const id of ids) askedPhotos.current.add(id);
+    void loadPhotos(ids);
+  }, [messages]);
 
   // Who else has opened this room, and when: for "Seen by" under the newest
   // message. Asked again when a message arrives, when the app comes back on
@@ -112,10 +195,7 @@ export function ChatRoom({
     let query = supabase.from("chat_messages").select(CHAT_COLUMNS).eq("room", target.room);
     if (target.room === "circle") query = query.eq("circle_id", target.circleId);
     if (target.room === "event") query = query.eq("event_id", target.eventId);
-    const { data } = await query
-      .order("created_at", { ascending: false })
-      .limit(CHAT_PAGE)
-      .returns<ChatMessage[]>();
+    const { data } = await query.order("created_at", { ascending: false }).limit(CHAT_PAGE).returns<ChatMessage[]>();
     if (data) setMessages((current) => mergeMessages(current, data));
   });
 
@@ -123,19 +203,15 @@ export function ChatRoom({
     const supabase = createClient();
     const channel = supabase
       .channel(`chat:${filter}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "chat_messages", filter },
-        (payload) => {
-          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-            setMessages((current) => mergeMessages(current, [payload.new as ChatMessage]));
-          }
-          if (payload.eventType === "INSERT") {
-            seeArrival(payload.new as ChatMessage);
-            void loadReaders();
-          }
-        },
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter }, (payload) => {
+        if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+          setMessages((current) => mergeMessages(current, [payload.new as ChatMessage]));
+        }
+        if (payload.eventType === "INSERT") {
+          seeArrival(payload.new as ChatMessage);
+          void loadReaders();
+        }
+      })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setLive("live");
@@ -169,19 +245,38 @@ export function ChatRoom({
     const el = list.current;
     if (el && (nearBottom.current || forceScroll.current)) el.scrollTop = el.scrollHeight;
     forceScroll.current = false;
-  }, [messages, seenBy.length]);
+  }, [messages, seenBy.length, photos]);
 
   function onScroll() {
     const el = list.current;
     if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
 
+  const canSend = draft.trim() !== "" || attachments.count > 0;
+
   function send() {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!canSend || sending) return;
     setError(null);
     startSending(async () => {
-      const result = await sendChatMessage(target, text);
+      // Photos first: their files go up, then the message and its photos
+      // are added together.
+      let uploaded: UploadedPhoto[] = [];
+      const total = attachments.count;
+      if (total > 0) {
+        setStatus(total === 1 ? "Uploading the photo…" : `Uploading photos: 0 of ${total}…`);
+        try {
+          uploaded = await attachments.upload(meId, (done) => {
+            if (total > 1) setStatus(`Uploading photos: ${done} of ${total}…`);
+          });
+        } catch (err) {
+          setStatus(null);
+          setError(err instanceof Error ? err.message : "A photo didn't upload. Try again.");
+          return;
+        }
+      }
+      const result = await sendChatMessage(target, text, uploaded);
+      setStatus(null);
       if (result.error !== null) {
         setError(result.error);
         return;
@@ -189,12 +284,15 @@ export function ChatRoom({
       forceScroll.current = true;
       setMessages((current) => mergeMessages(current, [result.message]));
       setDraft("");
+      attachments.clear();
     });
   }
 
   async function remove(m: ChatMessage) {
     const mine = m.author_id === meId;
-    if (!window.confirm(mine ? "Delete your message?" : `Delete ${people[m.author_id ?? ""]?.name ?? "this"}'s message?`)) {
+    if (
+      !window.confirm(mine ? "Delete your message?" : `Delete ${people[m.author_id ?? ""]?.name ?? "this"}'s message?`)
+    ) {
       return;
     }
     const result = await deleteChatMessage(m.id);
@@ -212,11 +310,7 @@ export function ChatRoom({
         aria-label="Messages"
         className={`flex flex-col overflow-y-auto rounded-md border border-line bg-card p-3 ${tall ? "h-[60dvh]" : "max-h-96 min-h-32"}`}
       >
-        {more && (
-          <p className="pb-2 text-center text-xs text-muted">
-            Showing the latest {CHAT_PAGE} messages.
-          </p>
-        )}
+        {more && <p className="pb-2 text-center text-xs text-muted">Showing the latest {CHAT_PAGE} messages.</p>}
         {messages.length === 0 && <p className="m-auto text-center text-muted">{emptyText}</p>}
         {messages.map((m, i) => {
           const prev = messages[i - 1];
@@ -235,9 +329,7 @@ export function ChatRoom({
           return (
             <div key={m.id} className="flex flex-col">
               {newDay && (
-                <p className="py-2 text-center text-xs font-bold uppercase tracking-wider text-muted">
-                  {day}
-                </p>
+                <p className="py-2 text-center text-xs font-bold uppercase tracking-wider text-muted">{day}</p>
               )}
               {/* Others' messages have their photo beside the first of a run. */}
               <div className={`flex items-start gap-2 ${grouped ? "mt-0.5" : "mt-2"}`}>
@@ -250,10 +342,8 @@ export function ChatRoom({
                 <div className={`group flex min-w-0 flex-1 flex-col ${mine ? "items-end" : "items-start"}`}>
                   {!grouped && (
                     <p className="px-1 text-xs text-muted">
-                      <span className="font-semibold">
-                        {mine ? "You" : (person?.name ?? "Someone")}
-                      </span>{" "}
-                      · {formatTime(m.created_at)}
+                      <span className="font-semibold">{mine ? "You" : (person?.name ?? "Someone")}</span> ·{" "}
+                      {formatTime(m.created_at)}
                     </p>
                   )}
                   <div className={`flex max-w-[85%] items-end gap-1 ${mine ? "flex-row-reverse" : ""}`}>
@@ -262,21 +352,28 @@ export function ChatRoom({
                         Message deleted
                       </p>
                     ) : (
-                      <p
-                        className={`whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 ${
-                          mine ? "bg-forest text-on-forest" : "border"
-                        }`}
-                        style={
-                          mine
-                            ? undefined
-                            : {
-                                background: `color-mix(in srgb, ${colour} 16%, var(--card))`,
-                                borderColor: `color-mix(in srgb, ${colour} 50%, var(--card))`,
-                              }
-                        }
-                      >
-                        <Linked text={m.body} />
-                      </p>
+                      <div className={`flex min-w-0 flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+                        {m.photo_count > 0 && (
+                          <PostPhotos photos={photos[m.id]} expected={m.photo_count} alignEnd={mine} />
+                        )}
+                        {m.body && (
+                          <p
+                            className={`whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 ${
+                              mine ? "bg-forest text-on-forest" : "border"
+                            }`}
+                            style={
+                              mine
+                                ? undefined
+                                : {
+                                    background: `color-mix(in srgb, ${colour} 16%, var(--card))`,
+                                    borderColor: `color-mix(in srgb, ${colour} 50%, var(--card))`,
+                                  }
+                            }
+                          >
+                            <Linked text={m.body} />
+                          </p>
+                        )}
+                      </div>
                     )}
                     {canDelete && (
                       <button
@@ -294,11 +391,10 @@ export function ChatRoom({
             </div>
           );
         })}
-        {seenBy.length > 0 && (
-          <SeenBy people={seenBy} alignEnd={newest?.author_id === meId} />
-        )}
+        {seenBy.length > 0 && <SeenBy people={seenBy} alignEnd={newest?.author_id === meId} />}
       </div>
 
+      <AttachStrip attachments={attachments} disabled={sending} />
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -306,6 +402,7 @@ export function ChatRoom({
         }}
         className="flex items-end gap-2"
       >
+        <AttachButton attachments={attachments} disabled={sending} />
         <label htmlFor={`chat-${filter}`} className="sr-only">
           Message
         </label>
@@ -313,6 +410,9 @@ export function ChatRoom({
           id={`chat-${filter}`}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={(e) => {
+            if (!sending) attachments.paste(e);
+          }}
           onKeyDown={(e) => {
             // Enter sends; Shift+Enter starts a new line.
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -326,12 +426,17 @@ export function ChatRoom({
         />
         <button
           type="submit"
-          disabled={sending || !draft.trim()}
+          disabled={sending || !canSend}
           className="min-h-11 rounded-md bg-blaze px-4 font-semibold text-on-blaze disabled:opacity-60"
         >
           {sending ? "Sending…" : "Send"}
         </button>
       </form>
+      {status && (
+        <p className="text-sm text-muted" role="status">
+          {status}
+        </p>
+      )}
       {error && (
         <p className="text-sm text-danger" role="alert">
           {error}
@@ -386,7 +491,7 @@ function SeenBy({ people, alignEnd }: { people: ChatPerson[]; alignEnd: boolean 
   );
 }
 
-const URL_RE =/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]}'])/g;
+const URL_RE = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]}'])/g;
 
 /** Message text with web links made tappable. */
 function Linked({ text }: { text: string }) {

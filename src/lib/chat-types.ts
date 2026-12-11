@@ -5,9 +5,7 @@
 export type ChatPerson = { name: string; realName: string; avatar: string | null };
 
 export type ChatTarget =
-  | { room: "everyone" }
-  | { room: "circle"; circleId: string }
-  | { room: "event"; eventId: string };
+  { room: "everyone" } | { room: "circle"; circleId: string } | { room: "event"; eventId: string };
 
 export type ChatMessage = {
   id: string;
@@ -18,9 +16,20 @@ export type ChatMessage = {
   body: string;
   created_at: string;
   deleted_at: string | null;
+  /** How many photos it came with (see the chat_photos migration). */
+  photo_count: number;
 };
 
-export const CHAT_COLUMNS = "id, room, circle_id, event_id, author_id, body, created_at, deleted_at";
+export const CHAT_COLUMNS = "id, room, circle_id, event_id, author_id, body, created_at, deleted_at, photo_count";
+/** The most photos one message (or trip report comment) can carry. */
+export const POST_PHOTOS_MAX = 10;
+
+/** One line for a notification or list: the words, or "📷 Photo" for photos alone. */
+export function postPreview(body: string, photoCount: number): string {
+  if (body.trim()) return body;
+  if (photoCount > 1) return `📷 ${photoCount} photos`;
+  return photoCount === 1 ? "📷 Photo" : "";
+}
 export const CHAT_MAX_LENGTH = 4000;
 /** How many recent messages a room loads. */
 export const CHAT_PAGE = 200;

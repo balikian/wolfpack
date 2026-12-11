@@ -6,7 +6,7 @@ import { EVENT_COLUMNS, EVENT_KINDS, eventEndMs, type EventRow, type RsvpStatus 
 import { fullName } from "@/lib/names";
 import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type NotificationSettings } from "@/lib/notification-settings";
 import { clip, sendPush } from "@/lib/push";
-import type { ChatMessage } from "@/lib/chat-types";
+import { postPreview, type ChatMessage } from "@/lib/chat-types";
 import { addDays, dayStartIso, formatDay, formatTime, formatWhen, siteDay, weekdayOf } from "@/lib/time";
 
 // Notifications about events and chat, by email and push. Who gets one
@@ -575,7 +575,7 @@ export async function notifyChatMessage(m: ChatMessage, authorId: string): Promi
     const admin = createAdminClient();
     const people = await loadPeople(admin);
     const author = people.get(authorId)?.short ?? "Someone";
-    const body = clip(m.body);
+    const body = clip(postPreview(m.body, m.photo_count));
 
     let title: string;
     let url: string;

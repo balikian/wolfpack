@@ -5,22 +5,30 @@ import { requireMember } from "@/lib/members";
 import { notifyChatMessage } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/circles";
-import {
-  CHAT_COLUMNS,
-  CHAT_MAX_LENGTH,
-  type ChatMessage,
-  type ChatTarget,
-} from "@/lib/chat-types";
+import { emptyPhotoTrashLater } from "@/lib/photos";
+import { checkUploadedPhotos } from "@/lib/post-photos";
+import type { UploadedPhoto } from "@/lib/photo-upload";
+import { CHAT_COLUMNS, CHAT_MAX_LENGTH, type ChatMessage, type ChatTarget } from "@/lib/chat-types";
 
 // Writes run as the signed-in person, so row-level security decides who can
 // post in a room and who can delete a message.
 
 export type SendResult = { message: ChatMessage; error: null } | { message: null; error: string };
 
-export async function sendChatMessage(target: ChatTarget, text: string): Promise<SendResult> {
+/**
+ * Posts a message, with any photos whose files the browser has already
+ * uploaded. The message and its photos are added together, or not at all.
+ */
+export async function sendChatMessage(
+  target: ChatTarget,
+  text: string,
+  uploaded: UploadedPhoto[] = [],
+): Promise<SendResult> {
   const me = await requireMember();
   const body = String(text ?? "").trim();
-  if (!body) return { message: null, error: "Type a message first." };
+  const photos = checkUploadedPhotos(uploaded, me.id);
+  if (!photos) return { message: null, error: "Those photos didn't come through. Try again." };
+  if (!body && photos.length === 0) return { message: null, error: "Type a message first." };
   if (body.length > CHAT_MAX_LENGTH) {
     return { message: null, error: `Keep messages under ${CHAT_MAX_LENGTH.toLocaleString()} characters.` };
   }
@@ -38,12 +46,18 @@ export async function sendChatMessage(target: ChatTarget, text: string): Promise
 
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("chat_messages")
-    .insert({ ...row, author_id: me.id, body })
-    .select(CHAT_COLUMNS)
+    .rpc("post_chat_message", {
+      room: row.room,
+      circle: row.circle_id,
+      event: row.event_id,
+      body,
+      photos,
+    })
     .single<ChatMessage>();
   if (error) {
     if (error.code === "42501") return { message: null, error: "You can't post in this chat." };
+    // The database's own words: photos that didn't all arrive, too many.
+    if (error.code === "P0001") return { message: null, error: error.message };
     console.error("sendChatMessage failed", error);
     return { message: null, error: "Couldn't send. Try again." };
   }
@@ -67,6 +81,8 @@ export async function deleteChatMessage(messageId: string): Promise<DeleteResult
     .is("deleted_at", null)
     .select(CHAT_COLUMNS)
     .returns<ChatMessage[]>();
+  // Its photos went with it; their files go now.
+  if (data?.length) emptyPhotoTrashLater();
   if (error) {
     console.error("deleteChatMessage failed", error);
     return { message: null, error: "Couldn't delete the message." };
